@@ -3,7 +3,7 @@ what: Papa said they want "a code reviewing tool that makes it easy for me to co
 
 | ID  | Item                                             | Status                                   |
 | --- | ------------------------------------------------ | ---------------------------------------- |
-| M1  | [ ] Draw the idea in Penpot, using the example PR | Waiting for Penpot to be connected       |
+| M1  | [ ] Draw the idea in Penpot, using the example PR | Drawn, waiting for Papa to look at it    |
 | M2  | [ ] Agree on the next prototype or artifact      | Todo                                     |
 
 Example PR: https://github.com/accidentallyc/allspice-server/pull/35 (private repo, so none of its contents go in this public repo)
@@ -56,6 +56,11 @@ Second drawing, "Still the same but new things":
 
 ## Open Items
 
-- D1 - Are the three blue boxes still commit cards with notes on them, or three different panels for one commit? The captions fit both.
-- D2 - What is seen on screen as an onion diff plays? "Onion diff" has not been described yet.
+- D1 - Are the three blue boxes still commit cards with notes on them (board A), or three different panels for one commit (board B)? The captions fit both.
+- D2 - What is seen on screen as an onion diff plays? "Onion diff" has not been described yet. The boards show an ordinary diff in its place.
 - D3 - What is the pink panel for? Its behaviour is described, its contents are not.
+- D4 - Every commit in the example PR changes one file, so it cannot show many page items in one card.
+
+## References
+
+- Penpot file "Flight Patgh", Page 1: board A and board B

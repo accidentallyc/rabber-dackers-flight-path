@@ -4,7 +4,8 @@ what: Papa said they want "a code reviewing tool that makes it easy for me to co
 | ID  | Item                                             | Status                                   |
 | --- | ------------------------------------------------ | ---------------------------------------- |
 | M1  | [ ] Draw the idea in Penpot, using the example PR | Drawn, waiting for Papa to look at it    |
-| M2  | [ ] Agree on the next prototype or artifact      | Todo                                     |
+| M2  | [ ] Draw the onion diff in Penpot                | Drawn, waiting for Papa to look at it    |
+| M3  | [ ] Playable onion diff, one HTML file in the repo root, motion inspired by Material 3 Expressive | Todo, after M2 |
 
 Example PR: https://github.com/accidentallyc/allspice-server/pull/35 (private repo, so none of its contents go in this public repo)
 Working branch: `feature/prototype`
@@ -27,7 +28,8 @@ Each step: agree on the artifact, Claude makes it, we talk about it, then agree 
 - **Three states of a page item**: "already displayed", "the current pag eitem being displayed (only 1 card allowed but cards have many page items in this)", and "items that have yet to be displayed"
 - **Pin**: "you can pin a file to permanently track it across commits"
 - **Onion diff**: "a diff that contains both the past and the future against the current file" (`features.md`). Behaviour is in `onion-diff.feature`.
-- **Next-patch marker**: shows where the next commit will add text, without showing the text itself. Claude's reading of `onion-diff.feature`.
+- **Marker**: shows where the past or next commit changes the text. "The marker is like a chat bubble with either the icon of a (+) or a (-)"
+- **Played**: "when the patches are physically applied". Entering the screen plays a patch. "There are other ways to play like by pressing the marker"
 
 ## Design so far
 
@@ -58,13 +60,12 @@ Second drawing, "Still the same but new things":
 ## Open Items
 
 - D1 - Are the three blue boxes still commit cards with notes on them (board A), or three different panels for one commit (board B)? The captions fit both.
-- D2 - Answered for additions in `onion-diff.feature`. The Penpot boards still show an ordinary diff in its place.
+- D2 - Answered in `onion-diff.feature` for additions, and drawn on board C. How a removal looks when it is played is not described yet.
 - D3 - What is the pink panel for? Its behaviour is described, its contents are not.
 - D4 - Every commit in the example PR changes one file, so it cannot show many page items in one card.
-- D5 - What does the past look like in an onion diff? The definition says "both the past and the future", and the scenarios cover additions in this commit and the next one.
-- D6 - What starts the animation? The scenarios say "When I press play", and the first idea was "the element only animates wwhenit enters the screen".
+- D7 - Does a past marker flip its icon? The past is "similar to future but in reverese (a marker)". Say the past commit added text: (+) says what it did, (-) says what going back does. Board C draws (+).
 
 ## References
 
 - `features.md` and `onion-diff.feature`, both written by Papa
-- Penpot file "Flight Patgh", Page 1: board A and board B
+- Penpot file "Flight Patgh", Page 1: boards A and B (D1), board C (onion diff)

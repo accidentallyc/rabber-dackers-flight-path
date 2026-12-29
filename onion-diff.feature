@@ -9,14 +9,15 @@ Feature: Onion Diff
         Scenario: At The End
             Given I have patch with addition "give you up" at the end of line 1
             When I press play
-            Then "give you up" is typewriter animated at the end
+            # Animation here is glide down per word, and the green box expands as it glides down
+            Then "give you up" is animated at the end
             And Final text is "Never to give you up"
 
         Scenario: At any point
             Given I have patch addition at col 6 "gonna "
             When I press play
             # Insert in between
-            Then "gonna " is typewriter animated at col 6
+            Then "gonna " is animated at col 6
             And the text after col 6 is pushed to the right, a char at a time
             # Note: my cols may be off so rely on this final text for intent
             And Final text is "Never gonna to"

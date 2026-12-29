@@ -26,7 +26,8 @@ Each step: agree on the artifact, Claude makes it, we talk about it, then agree 
 - **Page item**: one changed file inside a card. Confirmed by Papa.
 - **Three states of a page item**: "already displayed", "the current pag eitem being displayed (only 1 card allowed but cards have many page items in this)", and "items that have yet to be displayed"
 - **Pin**: "you can pin a file to permanently track it across commits"
-- **Onion diff**: "the onion "diff" content of a single file". Exact meaning is open, see D2.
+- **Onion diff**: "a diff that contains both the past and the future against the current file" (`features.md`). Behaviour is in `onion-diff.feature`.
+- **Next-patch marker**: shows where the next commit will add text, without showing the text itself. Claude's reading of `onion-diff.feature`.
 
 ## Design so far
 
@@ -57,10 +58,13 @@ Second drawing, "Still the same but new things":
 ## Open Items
 
 - D1 - Are the three blue boxes still commit cards with notes on them (board A), or three different panels for one commit (board B)? The captions fit both.
-- D2 - What is seen on screen as an onion diff plays? "Onion diff" has not been described yet. The boards show an ordinary diff in its place.
+- D2 - Answered for additions in `onion-diff.feature`. The Penpot boards still show an ordinary diff in its place.
 - D3 - What is the pink panel for? Its behaviour is described, its contents are not.
 - D4 - Every commit in the example PR changes one file, so it cannot show many page items in one card.
+- D5 - What does the past look like in an onion diff? The definition says "both the past and the future", and the scenarios cover additions in this commit and the next one.
+- D6 - What starts the animation? The scenarios say "When I press play", and the first idea was "the element only animates wwhenit enters the screen".
 
 ## References
 
+- `features.md` and `onion-diff.feature`, both written by Papa
 - Penpot file "Flight Patgh", Page 1: board A and board B

@@ -1,0 +1,40 @@
+{
+  "skills": {
+    "rabber-dacker": {
+      "commit": "49a84f38356755e65405d1be1d4604ff9537d4b5",
+      "computedHash": "5271c0c52c441d5bbb4cd74804d8d09e0099411a19c72b9d302abe27e2614fac",
+      "skillPath": "skills/rabber-dacker/SKILL.md",
+      "source": "accidentallyc/rabber-dacker-ai",
+      "sourceType": "github"
+    },
+    "rabber-dacker-agent-implement": {
+      "commit": "49a84f38356755e65405d1be1d4604ff9537d4b5",
+      "computedHash": "730cac176c199c2a97e2239433fa190f42c58f59a288a959ef9a5c2c1f03df8e",
+      "skillPath": "skills/rabber-dacker-agent-implement/SKILL.md",
+      "source": "accidentallyc/rabber-dacker-ai",
+      "sourceType": "github"
+    },
+    "rabber-dacker-design": {
+      "commit": "49a84f38356755e65405d1be1d4604ff9537d4b5",
+      "computedHash": "1e5397a41812225f1b1be5d53caad61ab756d679af51eabd48d5141745def71a",
+      "skillPath": "skills/rabber-dacker-design/SKILL.md",
+      "source": "accidentallyc/rabber-dacker-ai",
+      "sourceType": "github"
+    },
+    "rabber-dacker-install": {
+      "commit": "49a84f38356755e65405d1be1d4604ff9537d4b5",
+      "computedHash": "7eb27b27a4f57db15595ea395ecfccba0ffe16912b0d336cad2ecc2aac9081cf",
+      "skillPath": "skills/rabber-dacker-install/SKILL.md",
+      "source": "accidentallyc/rabber-dacker-ai",
+      "sourceType": "github"
+    },
+    "rabber-dacker-pair-program": {
+      "commit": "49a84f38356755e65405d1be1d4604ff9537d4b5",
+      "computedHash": "c8fee86a8c35626c4923825f850df0473f243185c3aecd623143533ef20293ca",
+      "skillPath": "skills/rabber-dacker-pair-program/SKILL.md",
+      "source": "accidentallyc/rabber-dacker-ai",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

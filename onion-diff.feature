@@ -108,7 +108,7 @@ Feature: Onion Diff
             And Final text is "1 3<MARKER>5"
 
         Scenario: With addition this commit
-            Given I have next-patch with addition "6"  at the end
+            Given I have next-patch with addition " 6"  at the end
             Given I have patch with addition "4 "  at col 5
             Then I see the next-patch marker in at the end
             And Final text is "1 3 4 5<MARKER>"

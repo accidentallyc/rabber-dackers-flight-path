@@ -26,11 +26,13 @@ Each step: agree on the artifact, Claude makes it, we talk about it, then agree 
 
 ## Glossary
 
+- **Review pane**: what is seen on screen. Papa split it from the onion diff on 2026-12-30 and renamed the files, so older quotes may say "onion diff" for both.
+- **Reference**: the commit an onion diff is read from. "i can diff between 10 commits, and choose the 5th commit as the reference"
 - **Card**, **commit**, **node**: the same thing. "Commit == card == node"
 - **Page item**: one changed file inside a card. Confirmed by Papa.
 - **Three states of a page item**: "already displayed", "the current pag eitem being displayed (only 1 card allowed but cards have many page items in this)", and "items that have yet to be displayed"
 - **Pin**: "you can pin a file to permanently track it across commits"
-- **Onion diff**: "a diff that contains both the past and the future against the current file" (`features.md`). Behaviour is in `onion-diff.feature`.
+- **Onion diff**: "a diff that contains both the past and the future against the current file" (`features.md`). It "can be generated between any N commits", and a diff over many commits "turns many changes into 1 big chunk". This is the data, in `onion-diff.feature`.
 - **Marker**: shows where the past or next commit changes the text. "The marker is like a chat bubble with either the icon of a (+) or a (-)"
 - **Played**: "when the patches are physically applied". Entering the screen plays a patch.
 - **Pressing a future marker**: moves the timeline to the next commit that contains that patch, which is not always the next commit. The patch plays there. Papa's feature file calls the timeline circles "the tracker".
@@ -74,7 +76,9 @@ Diff panel, from Papa:
 
 ## Open Items
 
-- D11 - Answered. "when youre on a commit. It shows all files changed in that commit. Unpinned it means that a diff panel can disappear if next commit it hasnt changed". Scenarios are in `onion-diff.feature`, for Papa to refine.
+- D16 - What plays when the review pane loads? "By default the review-pane loads on the last commit. Then has an onion thats built against the first commit", but D7 says text a past commit added is regular text. Together, nothing would play on load.
+- D17 - Is "the first commit" the file before the PR's first commit, or after it? If after, the first commit's own changes never show.
+- D11 - Answered. "when youre on a commit. It shows all files changed in that commit. Unpinned it means that a diff panel can disappear if next commit it hasnt changed". Scenarios are in `review-pane.feature`, for Papa to refine.
 - D12 - Answered. "It just keeps going right wwhich means there needs to be a means to scroll it."
 - D13 - Parked by Papa, "i have a special idea for this so pin for later". "For now its jusut a scroll right then scroll up and down if the box is focused."
 - D15 - Answered, "stay seperate". A word that stays the same splits a change into separate edits: "fundamently its a different edit".
@@ -82,18 +86,18 @@ Diff panel, from Papa:
 - On board D, a line only gets a marker row if it has markers, and the row has no line number. Both are Claude's reading.
 - D10 - Answered, "THis is okay". Line numbers are those of the file after the current commit, so a new line pushes the numbers below it up by one.
 - D1 - Are the three blue boxes still commit cards with notes on them (board A), or three different panels for one commit (board B)? The captions fit both.
-- D2 - Answered. Additions and subtractions are in `onion-diff.feature`, and a swap is a delete then an add.
+- D2 - Answered. Additions and subtractions are in `review-pane.feature`, and a swap is a delete then an add.
 - D3 - What is the pink panel for? Its behaviour is described, its contents are not.
 - D4 - Every commit in the example PR changes one file, so it cannot show many page items in one card.
 - D7 - Answered. "if the previous commit added text, then it should be a reuglar text from the POV of the current commit". So the page only shows past markers for deletions. Pressing one goes back to that commit, which is Claude's extension of "in reverese".
 - D8 - Dropped, because the page moves to a dummy commit. "Lets use a dummy commit instead so we can control"
-- D9 - Answered, then changed: "can we update the datastructure to work as a selection as well?" An edit is now `{ start, end, remove, add }`, so one edit can cover many lines, and changes with only spaces or line breaks between them join into one. The point is fewer markers: "I dont want like 10 markers being displayed". Rules are in `patch.feature`.
-- Claude's extensions in the page, not in `onion-diff.feature`: red markers for this commit's deletions and dark ones for other commits, two markers on a swap, a sideways (-) for whole deleted lines, the empty lines closing after their words glide up, patches playing one after another from the left panel to the right, a "not changed in this commit" note on a pinned file, and the nearest commit winning when two want the same spot.
+- D9 - Answered, then changed: "can we update the datastructure to work as a selection as well?" An edit is now `{ start, end, remove, add }`, so one edit can cover many lines, and changes with only spaces or line breaks between them join into one. The point is fewer markers: "I dont want like 10 markers being displayed". Rules are in `onion-diff.feature`.
+- Claude's extensions in the page, not in `review-pane.feature`: red markers for this commit's deletions and dark ones for other commits, two markers on a swap, a sideways (-) for whole deleted lines, the empty lines closing after their words glide up, patches playing one after another from the left panel to the right, a "not changed in this commit" note on a pinned file, and the nearest commit winning when two want the same spot.
 - The wheel scrolls right until a panel is focused by clicking in it, then up and down inside it. This is Claude's reading of D13 for now.
 
 ## References
 
 - `onion-diff.html`: a dummy PR of five commits on four small files
-- `features.md` and `onion-diff.feature`, started by Papa
-- `patch.feature`: the patch data structure, split out of `onion-diff.feature`
+- `features.md` and `review-pane.feature`, started by Papa
+- `onion-diff.feature`: the data structure, split out of what is now `review-pane.feature`
 - Penpot file "Flight Patgh", Page 1: boards A and B (D1), board C (onion diff), board D (diff panel), board E (two diff panels)

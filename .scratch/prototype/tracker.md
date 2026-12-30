@@ -7,7 +7,8 @@ what: Papa said they want "a code reviewing tool that makes it easy for me to co
 | M2  | [x] Draw the onion diff in Penpot                | Done, "yeah its right"                   |
 | M3  | [x] Playable onion diff, `onion-diff.html`, motion from the Material 3 Expressive springs | Done, "pretty neat" |
 | M4  | [x] Dummy PR in the same page: timeline circles, deletes, tooltip, jumping markers | Done, "thats so cool" |
-| M5  | [ ] Refine the diff panel in Penpot              | Drawn as boards D and E, waiting for Papa to look at it |
+| M5  | [x] Refine the diff panel in Penpot              | Done, boards D and E |
+| M6  | [ ] HTML page to match boards D and E: panels, pinning, scrolling, selections | Built, waiting for Papa to try it |
 
 Example PR: https://github.com/accidentallyc/allspice-server/pull/35 (private repo, so none of its contents go in this public repo)
 Working branch: `feature/prototype`
@@ -86,12 +87,12 @@ Diff panel, from Papa:
 - D4 - Every commit in the example PR changes one file, so it cannot show many page items in one card.
 - D7 - Answered. "if the previous commit added text, then it should be a reuglar text from the POV of the current commit". So the page only shows past markers for deletions. Pressing one goes back to that commit, which is Claude's extension of "in reverese".
 - D8 - Dropped, because the page moves to a dummy commit. "Lets use a dummy commit instead so we can control"
-- D9 - Answered, then changed: "can we update the datastructure to work as a selection as well?" An edit is now `{ start, end, remove, add }`, so one edit can cover many lines, and changes with only spaces or line breaks between them join into one. The point is fewer markers: "I dont want like 10 markers being displayed". Rules are in `onion-diff.feature`. The page still uses `{ line, col, remove, add }`.
-- Claude's extensions in the page, not in `onion-diff.feature`: red markers for this commit's deletions and dark ones for other commits, two markers on a swap, edits on screen play one after another, and the nearest commit wins when two want the same spot.
-- The page cannot delete or split whole lines yet.
+- D9 - Answered, then changed: "can we update the datastructure to work as a selection as well?" An edit is now `{ start, end, remove, add }`, so one edit can cover many lines, and changes with only spaces or line breaks between them join into one. The point is fewer markers: "I dont want like 10 markers being displayed". Rules are in `onion-diff.feature`.
+- Claude's extensions in the page, not in `onion-diff.feature`: red markers for this commit's deletions and dark ones for other commits, two markers on a swap, a sideways (-) for whole deleted lines, the empty lines closing after their words glide up, patches playing one after another from the left panel to the right, a "not changed in this commit" note on a pinned file, and the nearest commit winning when two want the same spot.
+- The wheel scrolls right until a panel is focused by clicking in it, then up and down inside it. This is Claude's reading of D13 for now.
 
 ## References
 
-- `onion-diff.html`: a dummy PR of five commits on `hello.txt`
+- `onion-diff.html`: a dummy PR of five commits on four small files
 - `features.md` and `onion-diff.feature`, both written by Papa
 - Penpot file "Flight Patgh", Page 1: boards A and B (D1), board C (onion diff), board D (diff panel), board E (two diff panels)

@@ -5,7 +5,9 @@ Feature: Onion Diff
     Rule: Generating patch from commits
         # A patch is the change to one file between two commits. It holds a list of edits.
         # An empty "remove" is an addition, an empty "add" is a subtraction, and both filled is an edit.
-        # "line" and "col" start at 1 and point into the old text. Edits are found word by word.
+        # "start" and "end" select text in the old file, and both are included. An addition selects nothing, so it has no "end".
+        # "line" and "col" start at 1. The line break at the end of a line counts as one more col.
+        # Edits are found word by word. Changes with only spaces or line breaks between them join into one edit.
 
         Scenario: Additons only
             Given I have commit "aaa1" with hello.txt
@@ -19,7 +21,7 @@ Feature: Onion Diff
             Then It generates this patch
             """
             { "from": "aaa1", "to": "bbb2", "file": "hello.txt", "edits": [
-              { "line": 1, "col": 4, "remove": "", "add": " bar" }
+              { "start": { "line": 1, "col": 4 }, "remove": "", "add": " bar" }
             ] }
             """
 
@@ -35,7 +37,7 @@ Feature: Onion Diff
             Then It generates this patch
             """
             { "from": "aaa1", "to": "bbb2", "file": "hello.txt", "edits": [
-              { "line": 1, "col": 4, "remove": " bar", "add": "" }
+              { "start": { "line": 1, "col": 4 }, "end": { "line": 1, "col": 7 }, "remove": " bar", "add": "" }
             ] }
             """
 
@@ -51,7 +53,7 @@ Feature: Onion Diff
             Then It generates this patch
             """
             { "from": "aaa1", "to": "bbb2", "file": "hello.txt", "edits": [
-              { "line": 1, "col": 5, "remove": "bar", "add": "baz" }
+              { "start": { "line": 1, "col": 5 }, "end": { "line": 1, "col": 7 }, "remove": "bar", "add": "baz" }
             ] }
             """
 
@@ -67,12 +69,75 @@ Feature: Onion Diff
             Then It generates this patch
             """
             { "from": "aaa1", "to": "bbb2", "file": "hello.txt", "edits": [
-              { "line": 1, "col": 1, "remove": "", "add": "new " },
-              { "line": 1, "col": 5, "remove": "bar", "add": "baz" },
-              { "line": 1, "col": 12, "remove": " old", "add": "" }
+              { "start": { "line": 1, "col": 1 }, "remove": "", "add": "new " },
+              { "start": { "line": 1, "col": 5 }, "end": { "line": 1, "col": 7 }, "remove": "bar", "add": "baz" },
+              { "start": { "line": 1, "col": 12 }, "end": { "line": 1, "col": 15 }, "remove": " old", "add": "" }
             ] }
             """
 
+        Scenario: Many lines removed are one edit
+            Given I have commit "aaa1" with hello.txt
+            """
+            top
+            red one
+            red two
+            red three
+            bottom
+            """
+            And I have commit "bbb2" with hello.txt
+            """
+            top
+            bottom
+            """
+            Then It generates this patch
+            """
+            { "from": "aaa1", "to": "bbb2", "file": "hello.txt", "edits": [
+              { "start": { "line": 2, "col": 1 }, "end": { "line": 4, "col": 10 }, "remove": "red one\nred two\nred three\n", "add": "" }
+            ] }
+            """
+
+        Scenario: Many lines added are one edit
+            Given I have commit "aaa1" with hello.txt
+            """
+            top
+            bottom
+            """
+            And I have commit "bbb2" with hello.txt
+            """
+            top
+            red one
+            red two
+            red three
+            bottom
+            """
+            Then It generates this patch
+            """
+            { "from": "aaa1", "to": "bbb2", "file": "hello.txt", "edits": [
+              { "start": { "line": 2, "col": 1 }, "remove": "", "add": "red one\nred two\nred three\n" }
+            ] }
+            """
+
+        Scenario: Many lines rewritten are one edit
+            Given I have commit "aaa1" with hello.txt
+            """
+            top
+            foo bar
+            one two
+            bottom
+            """
+            And I have commit "bbb2" with hello.txt
+            """
+            top
+            bite baz
+            four five
+            bottom
+            """
+            Then It generates this patch
+            """
+            { "from": "aaa1", "to": "bbb2", "file": "hello.txt", "edits": [
+              { "start": { "line": 2, "col": 1 }, "end": { "line": 3, "col": 7 }, "remove": "foo bar\none two", "add": "bite baz\nfour five" }
+            ] }
+            """
 
     @commit:this
     Rule: Additions on this commit
@@ -202,3 +267,15 @@ Feature: Onion Diff
         Scenario: More than 50% is visible
             When I scroll right until more than 50% of the diff panel for "last.txt" is visible
             Then the patches in "last.txt" are played
+
+    Rule: An edit shows its markers once, however many lines it covers
+
+        Scenario: Many lines deleted
+            Given I have a patch with one edit that deletes lines 2 to 11
+            When the patch enters the screen and is played
+            Then I see one <DEL_MARKER>, above line 2
+
+        Scenario: Many lines added in a future commit
+            Given I have future-patch with one edit that adds 10 new lines at line 2
+            When the patch enters the screen and is played
+            Then I see one sideways future-patch marker, above line 2

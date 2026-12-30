@@ -76,7 +76,7 @@ Diff panel, from Papa:
 - D11 - Answered. "when youre on a commit. It shows all files changed in that commit. Unpinned it means that a diff panel can disappear if next commit it hasnt changed". Scenarios are in `onion-diff.feature`, for Papa to refine.
 - D12 - Answered. "It just keeps going right wwhich means there needs to be a means to scroll it."
 - D13 - Parked by Papa, "i have a special idea for this so pin for later". "For now its jusut a scroll right then scroll up and down if the box is focused."
-- A patch lower down in a panel still waits until it enters the screen itself, even when the panel is more than 50% visible. This is Claude's reading of the two rules together.
+- D14 - Answered, "Perfecto". A patch lower down in a panel still waits until it enters the screen itself, even when the panel is more than 50% visible.
 - On board D, a line only gets a marker row if it has markers, and the row has no line number. Both are Claude's reading.
 - D10 - Answered, "THis is okay". Line numbers are those of the file after the current commit, so a new line pushes the numbers below it up by one.
 - D1 - Are the three blue boxes still commit cards with notes on them (board A), or three different panels for one commit (board B)? The captions fit both.
@@ -85,7 +85,7 @@ Diff panel, from Papa:
 - D4 - Every commit in the example PR changes one file, so it cannot show many page items in one card.
 - D7 - Answered. "if the previous commit added text, then it should be a reuglar text from the POV of the current commit". So the page only shows past markers for deletions. Pressing one goes back to that commit, which is Claude's extension of "in reverese".
 - D8 - Dropped, because the page moves to a dummy commit. "Lets use a dummy commit instead so we can control"
-- D9 - Answered, "Yeah that works for me". A patch is `{ from, to, file, edits }` and an edit is `{ line, col, remove, add }`. The rules and examples are in `onion-diff.feature`. The page generates and plays this shape.
+- D9 - Answered, then changed: "can we update the datastructure to work as a selection as well?" An edit is now `{ start, end, remove, add }`, so one edit can cover many lines, and changes with only spaces or line breaks between them join into one. The point is fewer markers: "I dont want like 10 markers being displayed". Rules are in `onion-diff.feature`. The page still uses `{ line, col, remove, add }`.
 - Claude's extensions in the page, not in `onion-diff.feature`: red markers for this commit's deletions and dark ones for other commits, two markers on a swap, edits on screen play one after another, and the nearest commit wins when two want the same spot.
 - The page cannot delete or split whole lines yet.
 

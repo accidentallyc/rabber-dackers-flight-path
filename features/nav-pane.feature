@@ -1,1 +1,52 @@
 Feature: Nav Pane
+    # The pink panel on the left of the review pane. It is similar to VS Code: large icons on the left, and a panel next to them.
+
+    Rule: The icons change the panel
+        # The branch explorer is the only icon and the only panel for now
+
+        Scenario: Selecting an icon
+            When I select the branch explorer icon
+            Then the panel shows the branch explorer
+
+        Scenario: Collapsing the panel
+            Given the panel is open
+            When I collapse the panel
+            Then everything to the right of it moves left, even the timeline circles
+
+    Rule: A review is from branch to branch
+        # The user pulls all branches first
+
+        Background:
+            Given I have pulled the branches "master", "feature/one" and "feature/two"
+            And the branch explorer is open
+
+        Scenario: Choosing the branch to review
+            When I open the branch section
+            Then I can choose from all the branches I pulled
+
+        Scenario: The target branch is master by default
+            # To discuss later
+            When I have not chosen a target branch
+            Then the target branch is "master"
+
+        Scenario: Choosing another target branch
+            When I choose "feature/two" in the target branch section
+            Then the target branch is "feature/two"
+
+    Rule: The branch explorer shows every file changed between the two branches
+
+        Background:
+            Given I am reviewing "feature/one" against "master"
+            And "hello.txt" and "goodbye.txt" are different between the two branches
+            And "list.txt" is the same in both
+
+        Scenario: Seeing the changed files
+            When I look at the changed files section
+            Then I see "hello.txt" and "goodbye.txt"
+            And I do not see "list.txt"
+
+        Scenario: The changed files stay the same for every commit
+            # There is no file tree for each commit yet
+            Given commit "bbb2" only changed "hello.txt"
+            When I press the timeline circle for "bbb2"
+            Then I still see "hello.txt" and "goodbye.txt" in the changed files section

@@ -72,7 +72,7 @@ Diff panel, from Papa:
 ## Open Items
 
 - On board D, a line only gets a marker row if it has markers, and the row has no line number. Both are Claude's reading.
-- D10 - Which line numbers show? Board D numbers the file as it is after the current commit. Papa has not said.
+- D10 - Answered, "THis is okay". Line numbers are those of the file after the current commit, so a new line pushes the numbers below it up by one.
 - D1 - Are the three blue boxes still commit cards with notes on them (board A), or three different panels for one commit (board B)? The captions fit both.
 - D2 - Answered. Additions and subtractions are in `onion-diff.feature`, and a swap is a delete then an add.
 - D3 - What is the pink panel for? Its behaviour is described, its contents are not.

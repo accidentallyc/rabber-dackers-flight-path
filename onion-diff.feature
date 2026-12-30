@@ -152,9 +152,8 @@ Feature: Onion Diff
         Scenario: A new line in a future commit
             Given I have future-patch with new line "hello world" at line 2
             When the patch enters the screen and is played
-            # The marker is sideways: it sits left of the text and points at the gap where the line will open
-            Then I see the sideways future-patch marker between line 1 and line 2
-            And the text is not pushed by the marker
+            # Markers have a row of their own above their line. The sideways marker goes in that row too, left of the text
+            Then I see the sideways future-patch marker in the marker row between line 1 and line 2
 
         Scenario: Pressing a future marker
             Given I have future-patch with addition " 6"  at the end

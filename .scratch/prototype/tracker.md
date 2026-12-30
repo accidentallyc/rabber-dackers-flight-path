@@ -65,11 +65,13 @@ Diff panel, from Papa:
 
 - "i want line numbers on the diff"
 - "Make the markers smaller too (and their text contents)"
+- "the markers create a row above them. As if they are their own line. This is where the sideways future marker goes in as well"
 - It takes most of the space, with "a spot for toolbar at the top for future refinment"
 - The right-most tool is "the replay button (refresh circle arrow thing)"
 
 ## Open Items
 
+- On board D, a line only gets a marker row if it has markers, and the row has no line number. Both are Claude's reading.
 - D10 - Which line numbers show? Board D numbers the file as it is after the current commit. Papa has not said.
 - D1 - Are the three blue boxes still commit cards with notes on them (board A), or three different panels for one commit (board B)? The captions fit both.
 - D2 - Answered. Additions and subtractions are in `onion-diff.feature`, and a swap is a delete then an add.

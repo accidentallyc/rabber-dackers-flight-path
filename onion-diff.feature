@@ -106,7 +106,7 @@ Feature: Onion Diff
             Given I have a patch with delete from cols "1" to "3"
             When the patch enters the screen and is played
             Then the red box wraps around the string "1 2"
-            # Animation here is glide up per word, and the green box expands as it glides down
+            # Animation here is glide up per word, and the red box shrinks as it glides up
             And I see the <DEL_MARKER> at col 1
             And "1 2" is animated out from col 1
             And Final text is "<DEL_MARKER> 3"

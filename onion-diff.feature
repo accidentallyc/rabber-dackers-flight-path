@@ -88,11 +88,11 @@ Feature: Onion Diff
             And Final text is "Never to give you up"
 
         Scenario: At any point
-            Given I have patch addition at col 6 "gonna "
+            Given I have patch addition at col 7 "gonna "
             When the patch enters the screen and is played
             # Insert in between
-            Then "gonna " is animated at col 6
-            And the text after col 6 is pushed to the right, a char at a time
+            Then "gonna " is animated at col 7
+            And the text from col 7 on is pushed to the right, a char at a time
             # Note: my cols may be off so rely on this final text for intent
             And Final text is "Never gonna to"
         

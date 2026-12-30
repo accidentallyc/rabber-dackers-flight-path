@@ -94,7 +94,7 @@ Server, from Papa's notes in `docs/architecture.md`, now a diagram there:
     - Bun 1.4: 31 MB, 1.5 s
     - Python 3.13 (asyncio): 20 MB, 1.4 s
     - Go 1.27: 7 MB, 1.3 s
-- R2 - Answered. "thats why it needs to stream it, we can run git commands in the bg instead of coding ourselves". `git diff -U0` finds the changed lines, and the word step only compares words inside each changed part. Tested: the same patches as before for all 7 scenarios and every commit of the dummy PR, and 10,000 words with 10 changed lines took 16 ms. Git's own `--word-diff` is not enough alone, because it does not say where deleted line breaks were. Joining two lines ("one", "two" into "one two") shows as no change at all. A huge block that is completely rewritten is still heavy, and has a placeholder scenario in `features/onion-diff.feature`.
+- R2 - Answered. "thats why it needs to stream it, we can run git commands in the bg instead of coding ourselves". `git diff -U0` finds the changed lines, and the word step only compares words inside each changed part. Tested: the same patches as before for all 7 scenarios and every commit of the dummy PR, and 10,000 words with 10 changed lines took 16 ms. Git's own `--word-diff` is not enough alone, because it does not say where deleted line breaks were. Joining two lines ("one", "two" into "one two") shows as no change at all. Deleting a line and emptying it print exactly the same thing. See `git-word-diff.html` for both ways side by side. A huge block that is completely rewritten is still heavy, and has a placeholder scenario in `features/onion-diff.feature`.
 - D19 - Answered. "for the special onion diff, it acts as if all the references are from this "commit"" and "bbb1 against a squash of everything. Which is how (A) behaves". Then: "in that sense all the rules still apply right?" Read as: ALL is one squashed commit compared with the first commit in the PR (bbb2 in the dummy PR). Its changes animate, and it has no past and no future. Board F is redrawn this way.
 - D20 - Answered. "first commit ) base branch / last commit ) squashed. I guess the first commmit bbb2 always does it against the base branch". Read as: ALL compares the base branch with the squash of every commit, so every changed file has something to show. This replaces the "compared with the first commit" part of D19. Board F is redrawn this way.
 - D21 - No longer needed. The pane opens on ALL, which always starts at commit-BASE.
@@ -118,6 +118,7 @@ Server, from Papa's notes in `docs/architecture.md`, now a diagram there:
 
 ## References
 
+- `.scratch/prototype/git-word-diff.html`: what happens if we "just went with how git does it", next to our patches
 - `onion-diff.html`: a dummy PR of five commits on four small files
 - `docs/features.md` and `features/review-pane.feature`, started by Papa
 - `features/onion-diff.feature`: the data structure, split out of what is now `features/review-pane.feature`

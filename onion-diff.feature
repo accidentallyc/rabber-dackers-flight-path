@@ -231,3 +231,71 @@ Feature: Onion Diff
             ] }
             """
             And It has no future
+
+    Rule: commit-BASE and commit-ALL stand for the two ends of the PR
+        # commit-BASE is the base branch, before any commit in the PR.
+        # commit-ALL is every commit in the PR squashed into one. It acts like any other commit, so all the rules still apply.
+        # The first commit in the PR is always compared with commit-BASE. So is commit-ALL.
+
+        Background:
+            Given commit-BASE has hello.txt
+            """
+            top
+            bottom
+            """
+            And commit-BASE has goodbye.txt
+            """
+            bye
+            """
+            And the first commit "bbb2" changes hello.txt to
+            """
+            top
+            b1
+            b2
+            bottom
+            """
+            And "bbb2" changes goodbye.txt to
+            """
+            see you
+            bye
+            """
+            And the last commit "ccc3" changes only hello.txt to
+            """
+            top
+            b1
+            b2
+            c1
+            c2
+            bottom
+            """
+
+        Scenario: The first commit is compared with commit-BASE
+            Given "bbb2" is the reference
+            Then this commit has this patch for hello.txt
+            """
+            { "from": "commit-BASE", "to": "bbb2", "file": "hello.txt", "edits": [
+              { "start": { "line": 2, "col": 1 }, "remove": "", "add": "b1\nb2\n" }
+            ] }
+            """
+            And It has no past
+
+        Scenario: commit-ALL is compared with commit-BASE
+            Given commit-ALL is the reference
+            Then this commit has this patch for hello.txt
+            """
+            { "from": "commit-BASE", "to": "commit-ALL", "file": "hello.txt", "edits": [
+              { "start": { "line": 2, "col": 1 }, "remove": "", "add": "b1\nb2\nc1\nc2\n" }
+            ] }
+            """
+            And It has no past
+            And It has no future
+
+        Scenario: commit-ALL has every file changed in the PR
+            Given commit-ALL is the reference
+            # Only "bbb2" changed goodbye.txt
+            Then this commit has this patch for goodbye.txt
+            """
+            { "from": "commit-BASE", "to": "commit-ALL", "file": "goodbye.txt", "edits": [
+              { "start": { "line": 1, "col": 1 }, "remove": "", "add": "see you\n" }
+            ] }
+            """

@@ -96,6 +96,18 @@ Feature: Onion Diff
             # Note: my cols may be off so rely on this final text for intent
             And Final text is "Never gonna to"
 
+        Scenario: A new line
+            Given I have patch with new line "hello world" at line 2
+            When the patch enters the screen and is played
+            # The empty line opens first and pushes the lines below it down, then the words glide down like any addition
+            Then line 2 opens up
+            And "hello world" is animated at line 2 col 1
+            And Final text is
+            """
+            Never to
+            hello world
+            """
+
     @commit:this
     Rule: Subtractions
 
@@ -136,6 +148,13 @@ Feature: Onion Diff
             When the patch enters the screen and is played
             Then I see the future-patch marker in at the end
             And Final text is "1 3 4 5<FUTURE_MARKER>"
+
+        Scenario: A new line in a future commit
+            Given I have future-patch with new line "hello world" at line 2
+            When the patch enters the screen and is played
+            # The marker is sideways: it sits left of the text and points at the gap where the line will open
+            Then I see the sideways future-patch marker between line 1 and line 2
+            And the text is not pushed by the marker
 
         Scenario: Pressing a future marker
             Given I have future-patch with addition " 6"  at the end

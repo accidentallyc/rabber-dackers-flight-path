@@ -6,7 +6,8 @@ what: Papa said they want "a code reviewing tool that makes it easy for me to co
 | M1  | [ ] Draw the idea in Penpot, using the example PR | Drawn, waiting for Papa to look at it    |
 | M2  | [x] Draw the onion diff in Penpot                | Done, "yeah its right"                   |
 | M3  | [x] Playable onion diff, `onion-diff.html`, motion from the Material 3 Expressive springs | Done, "pretty neat" |
-| M4  | [ ] Dummy PR in the same page: timeline circles, deletes, tooltip, jumping markers | Built, waiting for Papa to try it |
+| M4  | [x] Dummy PR in the same page: timeline circles, deletes, tooltip, jumping markers | Done, "thats so cool" |
+| M5  | [ ] Refine the diff panel in Penpot              | Drawn as board D, waiting for Papa to look at it |
 
 Example PR: https://github.com/accidentallyc/allspice-server/pull/35 (private repo, so none of its contents go in this public repo)
 Working branch: `feature/prototype`
@@ -60,8 +61,16 @@ Second drawing, "Still the same but new things":
 - Pink panel: "collapsible", "top-level", "moves everything left after collapse even the timeline circles"
 - Circles: "these are circles representative of commits"
 
+Diff panel, from Papa:
+
+- "i want line numbers on the diff"
+- "Make the markers smaller too (and their text contents)"
+- It takes most of the space, with "a spot for toolbar at the top for future refinment"
+- The right-most tool is "the replay button (refresh circle arrow thing)"
+
 ## Open Items
 
+- D10 - Which line numbers show? Board D numbers the file as it is after the current commit. Papa has not said.
 - D1 - Are the three blue boxes still commit cards with notes on them (board A), or three different panels for one commit (board B)? The captions fit both.
 - D2 - Answered. Additions and subtractions are in `onion-diff.feature`, and a swap is a delete then an add.
 - D3 - What is the pink panel for? Its behaviour is described, its contents are not.
@@ -69,11 +78,11 @@ Second drawing, "Still the same but new things":
 - D7 - Answered. "if the previous commit added text, then it should be a reuglar text from the POV of the current commit". So the page only shows past markers for deletions. Pressing one goes back to that commit, which is Claude's extension of "in reverese".
 - D8 - Dropped, because the page moves to a dummy commit. "Lets use a dummy commit instead so we can control"
 - D9 - Answered, "Yeah that works for me". A patch is `{ from, to, file, edits }` and an edit is `{ line, col, remove, add }`. The rules and examples are in `onion-diff.feature`. The page generates and plays this shape.
-- Claude's extensions in the page, not in `onion-diff.feature`: whole new lines (the line opens first, marker sits left of the text), red markers for this commit's deletions and dark ones for other commits, two markers on a swap, edits on screen play one after another, and the nearest commit wins when two want the same spot.
+- Claude's extensions in the page, not in `onion-diff.feature`: red markers for this commit's deletions and dark ones for other commits, two markers on a swap, edits on screen play one after another, and the nearest commit wins when two want the same spot.
 - The page cannot delete or split whole lines yet.
 
 ## References
 
 - `onion-diff.html`: a dummy PR of five commits on `hello.txt`
 - `features.md` and `onion-diff.feature`, both written by Papa
-- Penpot file "Flight Patgh", Page 1: boards A and B (D1), board C (onion diff)
+- Penpot file "Flight Patgh", Page 1: boards A and B (D1), board C (onion diff), board D (diff panel)

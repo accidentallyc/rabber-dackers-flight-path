@@ -92,7 +92,7 @@ Nav panel (the pink one), from Papa:
 - "a section for all files changes between thee two. Theres no per commit view of the file tree yet"
 - N1, answered "ye": pulling all branches is something you do yourself with git, before opening the app
 - N2, tree or flat list: "I guess both?" with "2 toggles <sort> and <tree/flat view>" beside Changed files, and the list on "a white bg like the diff panel"
-- N3, open: what does the sort toggle switch between?
+- N3 - TODO, "Dont need to do now". "sort will just be a regular file sort - by name, by date, by extension etc."
 - Scenarios are in `features/nav-pane.feature`, drawn on board G (tree view) and G2 (flat view)
 - The aim: "I want us to get to the point whwere we can food-dog our own app"
 

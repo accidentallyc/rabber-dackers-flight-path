@@ -58,5 +58,6 @@ Feature: Nav Pane
             Then I see "docs/list.txt" and "docs/notes.txt" as a flat list
 
         Scenario: Sorting the changed files
+            # For later: a regular file sort, by name, by date, by extension etc.
             When I press the sort toggle
             Then TBD

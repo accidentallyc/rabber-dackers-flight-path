@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Onion diff prototype</title>
-<meta name="claude:search" content="A playable prototype of an onion diff for code review. A small made-up pull request plays commit by commit, with one diff panel for each changed file side by side. Added words glide down into a green box, deleted words glide up out of a red one, and small chat-bubble markers show what other commits change. Pin a file, drag a divider, scroll right, replay. Animated diff timeline.">
+<meta name="claude:search" content="A playable prototype of an onion diff for code review. A small made-up pull request plays commit by commit, with one diff panel for each changed file side by side. Added words glide down into a green box, deleted words glide up out of a red one, and small chat-bubble markers show what other commits change. Press ALL to see every commit squashed into one. Pin a file, drag a divider, scroll right, replay. Animated diff timeline.">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#16191c);--card:light-dark(#a5d8ff,#1c4a6b);--file:light-dark(#fff,#0f1214);--band:light-dark(#f1f3f5,#1d2226);--rule:light-dark(#dee2e6,#343a40);--ink:light-dark(#1e1e1e,#eceff1);--soft:light-dark(#5f676d,#98a2a9);--tool:light-dark(#e9ecef,#2b3136);--side:light-dark(#ffc9c9,#5c2b2b);--add:light-dark(#b2f2bb,#1f5a2d);--del:light-dark(#ffc9c9,#7a2626);--delmark:light-dark(#c92a2a,#ff8787);--mark:light-dark(#1e1e1e,#f1f3f5);--markink:light-dark(#fff,#1e1e1e);--now:#4dabf7;--dot:light-dark(#e9ecef,#343a40);--mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -60,10 +60,10 @@ h2 small{font-weight:400;font-size:14px}
 #tip{position:fixed;z-index:9;pointer-events:none;background:var(--del);color:var(--ink);border:2px solid var(--delmark);border-radius:7px;padding:2px 7px;font:12px/18px var(--mono);white-space:pre-wrap;max-width:min(460px,calc(100vw - 16px));max-height:50vh;overflow:hidden}
 #tip[hidden]{display:none}
 footer{text-align:center}
-nav{display:flex;gap:18px;overflow-x:auto;padding:36px 16px 0;justify-content:safe center}
+nav{position:relative;display:flex;gap:18px;overflow-x:auto;padding:36px 16px 0;justify-content:safe center}
 nav button{flex:none;width:44px;height:44px;border:0;background:none;padding:0;position:relative;display:grid;place-items:center}
-nav i{width:22px;height:22px;border-radius:50%;border:2px solid var(--ink);background:var(--dot)}
-nav [aria-current] i{background:var(--now)}
+nav i{display:grid;place-items:center;font:700 13px/1 Inter,system-ui,sans-serif;width:22px;height:22px;border-radius:50%;border:2px solid var(--ink);background:var(--dot)}
+nav [aria-current] i{background:var(--now);color:#1e1e1e}
 nav span{position:absolute;left:12px;bottom:38px;transform:rotate(-30deg);transform-origin:0 100%;font:13px/1 var(--mono)}
 nav [aria-current] span{font-weight:700}
 h1{font-size:16px;font-weight:600;margin:0}
@@ -86,11 +86,11 @@ h1{font-size:16px;font-weight:600;margin:0}
 
 <script>
 {
-  // --- The dummy PR. `files` holds the files that a commit changes. The first commit is the state before the PR. ---
+  // --- The dummy PR. `files` holds the files that a commit changes. commit-BASE is the base branch, before the PR. ---
   const rest = ['', 'red green blue', 'apples, pears and plums', '', 'one line is short', 'another line is quite a bit longer, so you can see how the text sits next to the line numbers', '', 'left right up down', '', 'monday tuesday', 'wednesday', '', 'almost done', '', 'the last line', ''].join('\n');
   const notes = (top, low) => ['notes', '', ...top, ...Array.from({ length: 34 }, (_, i) => i % 5 === 4 ? '' : `note ${i + 1}`), ...low, 'end of notes', ''].join('\n');
   const history = [
-    { hash: 'aaa1', message: 'Before the PR', files: {
+    { hash: 'commit-BASE', message: 'The base branch', files: {
       'hello.txt': 'Never to\n1 2 3\nfoo bar qux old\n1 3 5\n' + rest,
       'goodbye.txt': 'bye for now\nsee you soon\n\none two three\nmind the small gap\n\nnorth south\neast west\nround and round\nthat is all\n\nthe end\n',
       'list.txt': 'milk\neggs\nred apples\ntwo pears\nbread\nbutter\n',
@@ -169,12 +169,17 @@ h1{font-size:16px;font-weight:600;margin:0}
   // patches[i][name] is what commit i does to a file.
   const patches = history.map((commit, i) => i === 0 ? {} : Object.fromEntries(Object.keys(commit.files).map(name =>
     [name, patchOf({ hash: history[i - 1].hash, text: textAt(name, i - 1) }, { hash: commit.hash, text: textAt(name, i) }, name)])));
+  // commit-ALL is every commit squashed into one, compared with commit-BASE. It has every file changed in the PR.
+  const LAST = history.length - 1, ALL = history.length;
+  const baseOf = i => i === ALL ? 0 : i - 1;
+  patches[ALL] = Object.fromEntries(names.filter(name => patches.some(p => name in p)).map(name =>
+    [name, patchOf({ hash: 'commit-BASE', text: textAt(name, 0) }, { hash: 'commit-ALL', text: textAt(name, LAST) }, name)]));
   window.onionDiff = { history, patches, patchOf, textAt };
 
   // A whole-line edit starts at col 1 and ends with a line break. Its marker is sideways.
   const wholeLines = e => e.start.col === 1 && (!e.remove || e.remove.endsWith('\n')) && (!e.add || e.add.endsWith('\n'));
   const placed = (name, i) => (patches[i][name]?.edits || []).map(e =>
-    ({ ...e, at: offsetOf(textAt(name, i - 1), e.start), whole: wholeLines(e) }));
+    ({ ...e, at: offsetOf(textAt(name, baseOf(i)), e.start), whole: wholeLines(e) }));
 
   // Move a place across commit i: from its old text to its new text, or back.
   const forward = (name, pos, i) => {
@@ -199,6 +204,7 @@ h1{font-size:16px;font-weight:600;margin:0}
   // Markers for the other commits, placed in the text of commit `now`. The nearest commit wins a spot.
   // Text that a past commit added is regular text, so only past deletions get a marker.
   const markersAt = (name, now) => {
+    if (now === ALL) return []; // Everything is in this one commit.
     const spots = new Map();
     const put = (at, marker) => {
       const key = at + (marker.whole ? ' sideways' : '');
@@ -341,7 +347,7 @@ h1{font-size:16px;font-weight:600;margin:0}
 
   // --- Draw a file as it was before commit `now`, and return its edits, ready to play ---
   const drawFile = (file, name, now, alive) => {
-    const before = textAt(name, now - 1), markers = markersAt(name, now), plays = [];
+    const before = textAt(name, baseOf(now)), markers = markersAt(name, now), plays = [];
     let row = rowOf(), old = 0, at = 0;
     file.replaceChildren(row);
     const put = (m, target) => (m.whole ? target.num : target.text).append(markerOf(m).spot);
@@ -559,21 +565,24 @@ h1{font-size:16px;font-weight:600;margin:0}
   addEventListener('resize', pump);
   addEventListener('scroll', hideTip, true);
 
-  // --- The timeline: one circle for each commit in the PR ---
-  const dots = history.slice(1).map((commit, i) => {
+  // --- The timeline: one circle for each commit in the PR, then ALL ---
+  const stops = [...history.slice(1), { hash: 'ALL', letter: 'A', message: 'Every commit squashed into one' }];
+  const dots = stops.map(({ hash, letter, message }, i) => {
     const dot = el('button');
     dot.type = 'button';
-    dot.setAttribute('aria-label', `${commit.hash}: ${commit.message}`);
-    dot.append(el('i'), el('span', '', commit.hash));
+    dot.setAttribute('aria-label', `${hash}: ${message}`);
+    dot.append(el('i', '', letter), el('span', '', hash));
     dot.onclick = () => go(i + 1);
     $('timeline').append(dot);
     return dot;
   });
   function go(commit) {
     current = commit;
-    $('message').textContent = history[commit].message;
+    $('message').textContent = stops[commit - 1].message;
     dots.forEach((dot, i) => i + 1 === commit ? dot.setAttribute('aria-current', 'step') : dot.removeAttribute('aria-current'));
-    move(dots[commit - 1].firstChild, [{ transform: 'scale(.5)' }, { transform: 'scale(1)' }], spatialFast);
+    const nav = $('timeline'), dot = dots[commit - 1];
+    nav.scrollLeft = dot.offsetLeft - (nav.clientWidth - dot.offsetWidth) / 2;
+    move(dot.firstChild, [{ transform: 'scale(.5)' }, { transform: 'scale(1)' }], spatialFast);
     const added = [];
     for (const name of names) {
       const changed = name in patches[commit], panel = panels.get(name);
@@ -592,7 +601,7 @@ h1{font-size:16px;font-weight:600;margin:0}
     $('sidebutton').setAttribute('aria-expanded', $('side').classList.toggle('open'));
     setTimeout(pump, 600);
   };
-  go(1);
+  go(LAST);
 }
 </script>
 </body>

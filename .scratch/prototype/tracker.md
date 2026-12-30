@@ -76,7 +76,7 @@ Diff panel, from Papa:
 - "2 diff panels on 1 page with a draggable divider in the middle", drawn as board E
 - The right-most tool is "the replay button (refresh circle arrow thing)"
 
-ALL button, from Papa: after the last commit circle, "a buttons ame size as the trackers but with an (A) . And instead of the commit sha it says ALL. This button does a special onion diff that temporarily shows all changed files (as if they were all pinned)". Drawn on boards D, E and F.
+ALL button, from Papa: after the last commit circle, "a buttons ame size as the trackers but with an (A) . And instead of the commit sha it says ALL. This button does a special onion diff that temporarily shows all changed files (as if they were all pinned)". Drawn on boards D, E and F. It now plays on `onion-diff.html`, which also opens on the last commit.
 
 ## Open Items
 

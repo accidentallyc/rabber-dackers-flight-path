@@ -188,3 +188,17 @@ Feature: Onion Diff
             # hello.txt did not change in bbb2, it stays because it is pinned
             Then I see a diff panel for "hello.txt"
             And I see a diff panel for "goodbye.txt"
+
+    Rule: A diff panel plays when more than 50% of it is visible on screen
+
+        Background:
+            Given I am on a commit that changed many files
+            And the diff panel for "last.txt" is off screen to the right
+
+        Scenario: 50% or less is visible
+            When I scroll right until 50% of the diff panel for "last.txt" is visible
+            Then the patches in "last.txt" are not played
+
+        Scenario: More than 50% is visible
+            When I scroll right until more than 50% of the diff panel for "last.txt" is visible
+            Then the patches in "last.txt" are played

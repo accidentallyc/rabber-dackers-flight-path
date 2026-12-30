@@ -300,3 +300,11 @@ Feature: Onion Diff
               { "start": { "line": 1, "col": 1 }, "remove": "", "add": "see you\n" }
             ] }
             """
+
+    Rule: Edge cases to work out later
+        # Placeholders. How these should behave is not decided yet.
+
+        Scenario: A huge block that is completely rewritten
+            # Words are compared only inside changed lines, so this is slow and heavy when thousands of lines in a row change
+            Given I have a commit that rewrites every line of a very long file
+            Then TBD

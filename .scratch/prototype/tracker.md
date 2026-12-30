@@ -74,7 +74,8 @@ Diff panel, from Papa:
 ## Open Items
 
 - D11 - Answered. "when youre on a commit. It shows all files changed in that commit. Unpinned it means that a diff panel can disappear if next commit it hasnt changed". Scenarios are in `onion-diff.feature`, for Papa to refine.
-- D12 - How are three or more diff panels laid out? Board E only covers two.
+- D12 - Answered. "It just keeps going right wwhich means there needs to be a means to scroll it."
+- D13 - What is the means to scroll right through the diff panels? Each panel also scrolls up and down through its own file.
 - On board D, a line only gets a marker row if it has markers, and the row has no line number. Both are Claude's reading.
 - D10 - Answered, "THis is okay". Line numbers are those of the file after the current commit, so a new line pushes the numbers below it up by one.
 - D1 - Are the three blue boxes still commit cards with notes on them (board A), or three different panels for one commit (board B)? The captions fit both.

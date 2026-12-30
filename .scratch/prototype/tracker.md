@@ -37,7 +37,7 @@ Each step: agree on the artifact, Claude makes it, we talk about it, then agree 
 - **Played**: "when the patches are physically applied". Entering the screen plays a patch.
 - **Pressing a future marker**: moves the timeline to the next commit that contains that patch, which is not always the next commit. The patch plays there. Papa's feature file calls the timeline circles "the tracker".
 - **Swap**: "A delete then an add i assume"
-- `commit-BASE`: the base branch, before any commit in the PR. Papa's label.
+- `commit-BASE`: the base branch, before any commit in the PR. Papa's label. "its just a past you cant navigate to"
 - `commit-ALL`: every commit in the PR squashed into one, shown when ALL is pressed. Papa's label.
 
 ## Design so far

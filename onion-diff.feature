@@ -187,7 +187,8 @@ Feature: Onion Diff
 
         Scenario: The reference is the first commit
             Given the onion diff goes from "aaa1" to "ddd4" with "aaa1" as the reference
-            Then It has no past
+            # There can be older commits, but they are outside this onion diff
+            Then the past has no patch
             And the future is this patch
             """
             { "from": "aaa1", "to": "ddd4", "file": "hello.txt", "edits": [
@@ -233,7 +234,7 @@ Feature: Onion Diff
             And It has no future
 
     Rule: commit-BASE and commit-ALL stand for the two ends of the PR
-        # commit-BASE is the base branch, before any commit in the PR.
+        # commit-BASE is the base branch, before any commit in the PR. It is a past you cannot navigate to.
         # commit-ALL is every commit in the PR squashed into one. It acts like any other commit, so all the rules still apply.
         # The first commit in the PR is always compared with commit-BASE. So is commit-ALL.
 
@@ -277,7 +278,7 @@ Feature: Onion Diff
               { "start": { "line": 2, "col": 1 }, "remove": "", "add": "b1\nb2\n" }
             ] }
             """
-            And It has no past
+            And the past is commit-BASE, which I cannot navigate to
 
         Scenario: commit-ALL is compared with commit-BASE
             Given commit-ALL is the reference
@@ -287,7 +288,7 @@ Feature: Onion Diff
               { "start": { "line": 2, "col": 1 }, "remove": "", "add": "b1\nb2\nc1\nc2\n" }
             ] }
             """
-            And It has no past
+            And the past is commit-BASE, which I cannot navigate to
             And It has no future
 
         Scenario: commit-ALL has every file changed in the PR

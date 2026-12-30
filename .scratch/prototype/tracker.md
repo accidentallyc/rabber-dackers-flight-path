@@ -91,7 +91,9 @@ Nav panel (the pink one), from Papa:
 - "initial workflow is for user to pull all branches, and this revieww is a branch to branch"
 - "a section for all files changes between thee two. Theres no per commit view of the file tree yet"
 - N1, answered "ye": pulling all branches is something you do yourself with git, before opening the app
-- Scenarios are in `features/nav-pane.feature`, drawn on board G
+- N2, tree or flat list: "I guess both?" with "2 toggles <sort> and <tree/flat view>" beside Changed files, and the list on "a white bg like the diff panel"
+- N3, open: what does the sort toggle switch between?
+- Scenarios are in `features/nav-pane.feature`, drawn on board G (tree view) and G2 (flat view)
 - The aim: "I want us to get to the point whwere we can food-dog our own app"
 
 ## Open Items
@@ -137,4 +139,4 @@ Nav panel (the pink one), from Papa:
 - `onion-diff.html`: a dummy PR of five commits on four small files
 - `docs/features.md` and `features/review-pane.feature`, started by Papa
 - `features/onion-diff.feature`: the data structure, split out of what is now `features/review-pane.feature`
-- Penpot file "Flight Path", Page 1: boards A and B (D1), board D (diff panel), board E (two diff panels), board F (ALL pressed), board G (nav pane). Board C was deleted, as Papa asked
+- Penpot file "Flight Path", Page 1: boards A and B (D1), board D (diff panel), board E (two diff panels), board F (ALL pressed), boards G and G2 (nav pane). Board C was deleted, as Papa asked

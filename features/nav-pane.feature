@@ -50,3 +50,13 @@ Feature: Nav Pane
             Given commit "bbb2" only changed "hello.txt"
             When I press the timeline circle for "bbb2"
             Then I still see "hello.txt" and "goodbye.txt" in the changed files section
+
+        Scenario: Switching between tree and flat view
+            Given the changed files are "docs/list.txt" and "docs/notes.txt"
+            And I see them as a tree, inside the folder "docs"
+            When I press the tree/flat view toggle
+            Then I see "docs/list.txt" and "docs/notes.txt" as a flat list
+
+        Scenario: Sorting the changed files
+            When I press the sort toggle
+            Then TBD

@@ -73,7 +73,8 @@ Diff panel, from Papa:
 
 ## Open Items
 
-- D11 - What makes the second diff panel show up? Board E shows a pinned `hello.txt` on the left and `goodbye.txt` from the same commit on the right, which is Claude's guess from "you can pin a file to permanently track it across commits".
+- D11 - Answered. "when youre on a commit. It shows all files changed in that commit. Unpinned it means that a diff panel can disappear if next commit it hasnt changed". Scenarios are in `onion-diff.feature`, for Papa to refine.
+- D12 - How are three or more diff panels laid out? Board E only covers two.
 - On board D, a line only gets a marker row if it has markers, and the row has no line number. Both are Claude's reading.
 - D10 - Answered, "THis is okay". Line numbers are those of the file after the current commit, so a new line pushes the numbers below it up by one.
 - D1 - Are the three blue boxes still commit cards with notes on them (board A), or three different panels for one commit (board B)? The captions fit both.

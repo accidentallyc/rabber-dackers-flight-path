@@ -160,3 +160,31 @@ Feature: Onion Diff
             When the patch enters the screen and is played
             # What this is implies is that the future-patch is not always the next
             Then It updates the tracker to the next commit that contains the future-patch
+
+    Rule: A commit shows a diff panel for every file it changed
+
+        Background:
+            Given I have a PR with these commits
+                | commit | changed files          |
+                | aaa1   | hello.txt, goodbye.txt |
+                | bbb2   | goodbye.txt            |
+
+        Scenario: All changed files are shown
+            When I am on commit "aaa1"
+            Then I see a diff panel for "hello.txt"
+            And I see a diff panel for "goodbye.txt"
+
+        Scenario: An unpinned diff panel disappears
+            Given I am on commit "aaa1"
+            And "hello.txt" is unpinned
+            When I move to commit "bbb2"
+            Then I don't see a diff panel for "hello.txt"
+            And I see a diff panel for "goodbye.txt"
+
+        Scenario: A pinned diff panel stays
+            Given I am on commit "aaa1"
+            And I press the pin toggle on the diff panel for "hello.txt"
+            When I move to commit "bbb2"
+            # hello.txt did not change in bbb2, it stays because it is pinned
+            Then I see a diff panel for "hello.txt"
+            And I see a diff panel for "goodbye.txt"

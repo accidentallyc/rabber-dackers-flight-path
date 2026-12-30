@@ -76,7 +76,7 @@ Diff panel, from Papa:
 - "2 diff panels on 1 page with a draggable divider in the middle", drawn as board E
 - The right-most tool is "the replay button (refresh circle arrow thing)"
 
-ALL button, from Papa: after the last commit circle, "a buttons ame size as the trackers but with an (A) . And instead of the commit sha it says ALL. This button does a special onion diff that temporarily shows all changed files (as if they were all pinned)". Drawn on boards D, E and F. It now plays on `onion-diff.html`, which also opens on the last commit.
+ALL button, from Papa: after the last commit circle, "a buttons ame size as the trackers but with an (A) . And instead of the commit sha it says ALL. This button does a special onion diff that temporarily shows all changed files (as if they were all pinned)". Drawn on boards D, E and F. It now plays on `onion-diff.html`, which opens on ALL: "Can preselt the default to ALL?" (this replaces opening on the last commit).
 
 ## Open Items
 
@@ -84,7 +84,7 @@ ALL button, from Papa: after the last commit circle, "a buttons ame size as the 
 - D18 - Answered, "It can like today. They can change the size of the onion in a future feature." So future markers can skip ahead, and the earlier "+1 -1 onion" is not a limit for now.
 - D19 - Answered. "for the special onion diff, it acts as if all the references are from this "commit"" and "bbb1 against a squash of everything. Which is how (A) behaves". Then: "in that sense all the rules still apply right?" Read as: ALL is one squashed commit compared with the first commit in the PR (bbb2 in the dummy PR). Its changes animate, and it has no past and no future. Board F is redrawn this way.
 - D20 - Answered. "first commit ) base branch / last commit ) squashed. I guess the first commmit bbb2 always does it against the base branch". Read as: ALL compares the base branch with the squash of every commit, so every changed file has something to show. This replaces the "compared with the first commit" part of D19. Board F is redrawn this way.
-- D21 - On load, the onion diff starts at the first commit (D17). Does it start at the base branch now too? "Opening the review pane" in review-pane.feature still says the first commit.
+- D21 - No longer needed. The pane opens on ALL, which always starts at commit-BASE.
 - D17 - Answered, "first commit in this pr". Read as: the first commit's own changes do not show on load.
 - D11 - Answered. "when youre on a commit. It shows all files changed in that commit. Unpinned it means that a diff panel can disappear if next commit it hasnt changed". Scenarios are in `review-pane.feature`, for Papa to refine.
 - D12 - Answered. "It just keeps going right wwhich means there needs to be a means to scroll it."

@@ -150,11 +150,22 @@ Feature: Review Pane
 
         Scenario: Opening the review pane
             When I open the review pane
-            Then I am on commit "eee5"
-            # Built against the first commit in the PR
-            And the onion diff goes from "aaa1" to "eee5" with "eee5" as the reference
-            And only the changes of "eee5" are animated
-            And the text added by earlier commits is regular text
+            Then ALL is selected on the timeline
+            # commit-ALL and commit-BASE are explained in onion-diff.feature
+            And the onion diff goes from commit-BASE to commit-ALL
+            And I see a diff panel for every file changed in the PR
+            And all the changes in the PR are animated as if they were one commit
+
+        Scenario: Pressing ALL
+            Given I am on commit "ccc3"
+            When I press ALL, the (A) circle after the last commit
+            Then I see the same as when I opened the review pane
+
+        Scenario: The extra panels of ALL are temporary
+            Given ALL is selected
+            And "goodbye.txt" is not pinned
+            When I press the timeline circle for a commit that did not change "goodbye.txt"
+            Then the diff panel of "goodbye.txt" disappears
 
         Scenario: Going to one commit
             Given I opened the review pane

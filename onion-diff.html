@@ -4,70 +4,167 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Onion diff prototype</title>
-<meta name="claude:search" content="A playable prototype of an onion diff for code review. Text added by a commit glides into the file word by word when it enters the screen, and a chat-bubble marker shows where the next commit changes it. Pick an example, scroll, press a marker, or replay. Animated diff viewer.">
+<meta name="claude:search" content="A playable prototype of an onion diff for code review. A small made-up pull request plays commit by commit: added words glide down into a green box, deleted words glide up out of a red box, and chat-bubble markers show what other commits change. Pick a commit circle, press a marker, or replay. Animated diff timeline.">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#16191c);--card:light-dark(#a5d8ff,#1c4a6b);--file:light-dark(#fff,#0f1214);--ink:light-dark(#1e1e1e,#eceff1);--soft:light-dark(#4b5358,#a9b3b9);--add:light-dark(#b2f2bb,#1f5a2d);--mark:light-dark(#1e1e1e,#f1f3f5);--markink:light-dark(#fff,#1e1e1e)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#16191c);--card:light-dark(#a5d8ff,#1c4a6b);--file:light-dark(#fff,#0f1214);--ink:light-dark(#1e1e1e,#eceff1);--add:light-dark(#b2f2bb,#1f5a2d);--del:light-dark(#ffc9c9,#7a2626);--delmark:light-dark(#c92a2a,#ff8787);--mark:light-dark(#1e1e1e,#f1f3f5);--markink:light-dark(#fff,#1e1e1e);--now:#4dabf7;--dot:light-dark(#e9ecef,#343a40)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-html{overflow-anchor:none}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif}
-main{max-width:980px;margin:auto;padding:16px}
-form{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px}
-select,.replay{font:inherit;min-height:44px;padding:0 14px;border-radius:12px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
-select{flex:1 1 260px;max-width:520px}
-:focus-visible{outline:3px solid #4dabf7;outline-offset:3px}
+main{max-width:860px;margin:auto;padding:16px}
 section{background:var(--card);border:2px solid var(--ink);border-radius:24px;padding:14px}
-h1{font-size:19px;line-height:1.3;margin:4px 8px 2px}
-h2{font-size:15px;font-weight:500;margin:0 8px 12px}
-/* The top padding leaves room for a marker above the first line. */
-.file{background:var(--file);border-radius:14px;padding:44px 16px 24px 60px;overflow-x:auto;overflow-y:hidden;font:15px/24px "JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;position:relative}
-.line{white-space:pre;height:24px;width:max-content;min-width:100%;position:relative}
-.ins{display:inline-block;height:24px;width:0;vertical-align:top;position:relative;border-radius:6px;background:var(--add)}
-.ins>span{position:absolute;left:0;top:0;white-space:pre}
-.ins i{font-style:normal;display:inline-block;opacity:0}
-.new{height:0}
-.spot{position:absolute;left:60px;z-index:1;width:0;height:0}
-.inline{display:inline-block;position:relative;width:0;height:24px;vertical-align:top}
-.marker{position:absolute;display:grid;place-items:center;width:38px;height:30px;padding:0;border:0;border-radius:12px;background:var(--mark);color:var(--markink);cursor:pointer}
-.marker::before{content:"";position:absolute;inset:-7px}
-.marker::after{content:"";position:absolute;width:11px;height:11px;background:var(--mark);transform:rotate(45deg);border-radius:2px;z-index:-1}
-.marker svg{width:18px;height:18px;position:relative}
-.block .marker{left:-52px;top:-15px}.block .marker::after{right:-4px;top:9.5px}
-.inline .marker{left:-19px;top:-38px}.inline .marker::after{left:13.5px;bottom:-4px}
-.tail{height:45vh}
+header{display:flex;gap:12px;align-items:start;justify-content:space-between;margin:2px 4px 12px 8px}
+h1{font-size:20px;line-height:1.3;margin:0}
+h2{font-size:15px;font-weight:500;margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+.replay{flex:none;min-height:44px;padding:0 16px;border-radius:12px;border:2px solid var(--ink);background:var(--bg)}
+:focus-visible{outline:3px solid var(--now);outline-offset:3px}
+.file{background:var(--file);border-radius:14px;padding:12px 24px 20px 64px;overflow-x:auto;overflow-y:hidden;font:20px/30px "JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+/* Each line has room above the text for a marker. */
+.line{white-space:pre;height:64px;padding-top:34px;width:max-content;min-width:100%;position:relative}
+.line.new{height:0;padding-top:0}
+.box{display:inline-block;height:30px;vertical-align:top;position:relative}
+.box>span{position:absolute;top:0;white-space:pre}
+.box i{font-style:normal;display:inline-block}
+.box b{position:absolute;inset:0;border-radius:7px}
+.ins{width:0}.ins b{background:var(--add)}.ins>span{left:0}.ins i{opacity:0}
+.del b{background:var(--del);right:auto;width:0}.del>span{right:0}
+.spot{display:inline-block;position:relative;width:0;height:30px;vertical-align:top}
+.box .spot{position:absolute;top:0}
+.spot.gutter{position:absolute;left:0;top:34px}
+.marker{position:absolute;left:-14px;top:-33px;display:grid;place-items:center;width:28px;height:25px;padding:0;border:0;border-radius:9px;background:var(--mark);color:var(--markink);isolation:isolate;transform-origin:50% 120%}
+.marker::before{content:"";position:absolute;inset:-6px -4px}
+.marker::after{content:"";position:absolute;width:10px;height:10px;background:inherit;transform:rotate(45deg);border-radius:2px;z-index:-1;left:9px;bottom:-4px}
+.marker svg{width:16px;height:16px;position:relative}
+.marker.now{background:var(--delmark)}
+.gutter .marker{left:-46px;top:-13px;transform-origin:120% 50%}.gutter .marker::after{left:auto;right:-4px;bottom:7.5px}
+.wait{visibility:hidden}
+#tip{position:fixed;z-index:9;pointer-events:none;background:var(--del);color:var(--ink);border:2px solid var(--delmark);border-radius:10px;padding:4px 10px;font:18px/26px "JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;max-width:calc(100vw - 16px)}
+#tip[hidden]{display:none}
+nav{display:flex;gap:26px;overflow-x:auto;padding:52px 20px 16px;justify-content:safe center}
+nav button{flex:none;width:44px;height:44px;border:0;background:none;padding:0;position:relative;display:grid;place-items:center}
+nav i{width:26px;height:26px;border-radius:50%;border:2px solid var(--ink);background:var(--dot)}
+nav [aria-current] i{background:var(--now)}
+nav span{position:absolute;left:10px;bottom:42px;transform:rotate(-30deg);transform-origin:0 100%;font:14px/1 "JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+nav [aria-current] span{font-weight:700}
 </style>
 </head>
 <body>
 <main>
-  <form>
-    <select id="example" aria-label="Example"></select>
-    <button class="replay" id="replay" type="button">Replay</button>
-  </form>
   <section>
-    <h1 id="title"></h1>
-    <h2 id="name"></h2>
-    <div class="file" id="file" tabindex="0" aria-label="Onion diff"></div>
+    <header>
+      <div><h1 id="message"></h1><h2>hello.txt</h2></div>
+      <button class="replay" id="replay" type="button">Replay</button>
+    </header>
+    <div class="file" id="file" tabindex="0" aria-label="Onion diff of hello.txt"></div>
   </section>
-  <div class="tail"></div>
+  <nav id="timeline" aria-label="Commits"></nav>
+  <div id="tip" role="tooltip" hidden></div>
 </main>
 
-<!-- Optional and not in git: a real commit from a private repo. It sets window.localExample. -->
-<script src="onion-diff.local.js"></script>
 <script>
 {
-  // Each patch adds `text` at offset `at` of `base`.
-  // when: "this" plays on entering the screen. "next" shows a marker and plays when the marker is pressed.
-  const examples = [
-    { title: 'Added at the end', name: 'onion-diff.feature', base: 'Never to',
-      patches: [{ when: 'this', at: 8, text: ' give you up' }] },
-    { title: 'Added at any point', name: 'onion-diff.feature', base: 'Never to',
-      patches: [{ when: 'this', at: 6, text: 'gonna ' }] },
-    { title: 'Next commit adds, this commit does not', name: 'onion-diff.feature', base: '1 3 5',
-      patches: [{ when: 'next', at: 4, text: '4 ' }] },
-    { title: 'Next commit adds, and so does this commit', name: 'onion-diff.feature', base: '1 3 5',
-      patches: [{ when: 'this', at: 4, text: '4 ' }, { when: 'next', at: 5, text: ' 6' }] },
+  // --- The dummy PR: the whole file after each commit. The first one is the file before the PR. ---
+  const commits = [
+    { hash: 'aaa1', message: 'Before the PR',
+      text: 'Never to\n1 2 3\nfoo bar qux old\n1 3 5\n' },
+    { hash: 'bbb2', message: 'Add a word in the middle',
+      text: 'Never gonna to\n1 2 3\nfoo bar qux old\n1 3 5\n' },
+    { hash: 'ccc3', message: 'Delete from the start',
+      text: 'Never gonna to\n 3\nfoo bar qux old\n1 3 5\n' },
+    { hash: 'ddd4', message: 'Add, swap and delete on one line',
+      text: 'Never gonna to\n 3\nnew foo baz qux\n1 3 5\n' },
+    { hash: 'eee5', message: 'Add at the end, and in the middle',
+      text: 'Never gonna to give you up\n 3\nnew foo baz qux\n1 3 4 5\n' },
+    { hash: 'fff6', message: 'Add a new line',
+      text: 'Never gonna to give you up\n 3\nhello world\nnew foo baz qux\n1 3 4 5\n' },
   ];
-  if (window.localExample) examples.unshift(window.localExample);
+
+  // --- Commits to patches, in the shape from onion-diff.feature ---
+  // Compares word by word: words, spaces and line ends are the units.
+  const patchOf = (from, to, file) => {
+    const units = s => s.match(/\n|[^\S\n]+|\S+/g) || [];
+    const a = units(from.text), b = units(to.text);
+    // The cheapest way to finish from a[i], b[j]. Changing few words comes first, then making few edits.
+    const WORD = 1000, size = b.length + 1;
+    const cost = [0, 1].map(() => Array((a.length + 1) * size).fill(0));
+    const options = (i, j, open) => {
+      const start = WORD + (open ? 0 : 1), all = [];
+      if (i < a.length && j < b.length && a[i] === b[j]) all.push(['keep', cost[0][(i + 1) * size + j + 1]]);
+      if (i < a.length) all.push(['remove', start + cost[1][(i + 1) * size + j]]);
+      if (j < b.length) all.push(['add', start + cost[1][i * size + j + 1]]);
+      return all;
+    };
+    for (let i = a.length; i >= 0; i--) for (let j = b.length; j >= 0; j--) for (const open of [0, 1])
+      if (i < a.length || j < b.length) cost[open][i * size + j] = Math.min(...options(i, j, open).map(o => o[1]));
+    const edits = [];
+    let i = 0, j = 0, line = 1, col = 1, open = null;
+    while (i < a.length || j < b.length) {
+      const [step] = options(i, j, open ? 1 : 0).reduce((best, o) => o[1] < best[1] ? o : best);
+      if (step === 'keep') {
+        open = null;
+        if (a[i] === '\n') { line++; col = 1; } else col += a[i].length;
+        i++; j++;
+        continue;
+      }
+      if (!open) edits.push(open = { line, col, remove: '', add: '' });
+      if (step === 'remove') {
+        open.remove += a[i];
+        if (a[i] === '\n') { line++; col = 1; } else col += a[i].length;
+        i++;
+      } else open.add += b[j++];
+    }
+    return { from: from.hash, to: to.hash, file, edits };
+  };
+  const patches = commits.map((c, i) => i ? patchOf(commits[i - 1], c, 'hello.txt') : null);
+  window.onionDiff = { commits, patches, patchOf };
+
+  // An edit's place as an offset in the old text.
+  const offsetOf = (text, { line, col }) =>
+    text.split('\n').slice(0, line - 1).reduce((n, l) => n + l.length + 1, 0) + col - 1;
+  const placed = i => patches[i].edits.map(e => ({ ...e, at: offsetOf(commits[i - 1].text, e) }));
+  // Move a place across commit i: from its old text to its new text, or back.
+  const forward = (pos, i) => {
+    let shift = 0;
+    for (const { at, remove, add } of placed(i)) {
+      if (pos <= at) break;
+      if (pos < at + remove.length) return at + shift;
+      shift += add.length - remove.length;
+    }
+    return pos + shift;
+  };
+  const back = (pos, i) => {
+    let shift = 0;
+    for (const { at, remove, add } of placed(i)) {
+      const start = at + shift;
+      if (pos <= start) break;
+      if (pos < start + add.length) return at;
+      shift += add.length - remove.length;
+    }
+    return pos - shift;
+  };
+
+  // Markers for the other commits, placed in the text of commit `now`. The nearest commit wins a spot.
+  // Text that a past commit added is regular text, so only past deletions get a marker.
+  const markersAt = now => {
+    const spots = new Map();
+    const put = (at, marker) => spots.has(at) || spots.set(at, { at, ...marker });
+    for (let i = now + 1; i < commits.length; i++) for (const e of placed(i)) {
+      const move = pos => { for (let k = i - 1; k > now; k--) pos = back(pos, k); return pos; };
+      const gutter = e.col === 1 && e.add.endsWith('\n');
+      if (e.remove) put(move(e.at), { sign: '-', commit: i, when: 'future' });
+      if (e.add) put(move(e.at + e.remove.length), { sign: '+', commit: i, when: 'future', gutter });
+    }
+    for (let i = now - 1; i > 0; i--) {
+      let shift = 0;
+      for (const e of placed(i)) {
+        let pos = e.at + shift;
+        shift += e.add.length - e.remove.length;
+        for (let k = i + 1; k <= now; k++) pos = forward(pos, k);
+        if (e.remove) put(pos, { sign: '-', commit: i, when: 'past', text: e.remove });
+      }
+    }
+    return [...spots.values()].sort((a, b) => a.at - b.at);
+  };
 
   // --- Motion: the spring tokens of Material 3 Expressive ---
   // Source: androidx material3, ExpressiveMotionTokens.kt
@@ -83,145 +180,193 @@ h2{font-size:15px;font-weight:500;margin:0 8px 12px}
   };
   const spatialFast = spring(0.6, 800), spatial = spring(0.8, 380), effects = spring(1, 1600);
   const still = matchMedia('(prefers-reduced-motion: reduce)');
+  const CHAR_MS = 45;
   const $ = id => document.getElementById(id);
   const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls || '', textContent: text || '' });
+  const wait = ms => new Promise(done => setTimeout(done, still.matches ? 0 : ms));
+  const move = (node, frames, motion) => still.matches || node.animate(frames, { ...motion, fill: 'none' });
 
-  // --- One patch: a chain of pieces, each a run of text on one line ---
-  const piece = text => {
-    const box = el('span', 'ins'), inner = el('span');
+  // --- A box holds the words that one edit adds or removes ---
+  const boxOf = (text, cls) => {
+    const box = el('span', 'box ' + cls), inner = el('span');
     const words = [];
     let col = 0;
+    box.append(el('b'), inner);
     for (const part of text.match(/\s+|\S+/g) || []) {
       if (part.trim()) { const word = el('i', '', part); inner.append(word); words.push({ word, col }); }
       else inner.append(part);
       col += part.length;
     }
-    box.append(inner);
-    return { box, words, length: text.length, shown: 0 };
+    return { box, words, length: text.length };
   };
-  const grow = (p, chars) => {
-    if (chars === p.shown) return;
-    const from = getComputedStyle(p.box).width;
-    p.box.style.width = chars + 'ch';
-    p.box.animate([{ width: from }, { width: chars + 'ch' }], { ...spatialFast, fill: 'none' });
-    for (const { word, col } of p.words) if (col >= p.shown && col < chars) {
-      word.style.opacity = 1;
-      word.animate([{ transform: 'translateY(-28px)' }, { transform: 'none' }], spatial);
-      word.animate([{ opacity: 0 }, { opacity: 1 }], effects);
-    }
-    p.shown = chars;
+  const setWidth = (node, chars) => {
+    const width = getComputedStyle(node).width;
+    node.style.width = chars + 'ch';
+    move(node, [{ width }, { width: chars + 'ch' }], spatialFast);
   };
-  const openLine = line => {
-    if (line.style.height) return;
-    line.style.height = '24px';
-    line.animate([{ height: 0 }, { height: '24px' }], { ...spatial, fill: 'none' });
-  };
-
-  const play = patch => {
-    if (patch.played) return;
-    patch.played = true;
-    if (patch.marker) {
-      const { marker } = patch;
-      marker.disabled = true;
-      const out = marker.animate([{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(0)', opacity: 0 }],
-        still.matches ? { duration: 1 } : { ...effects });
-      out.onfinish = () => marker.remove();
-    }
-    const total = patch.pieces.reduce((n, p) => n + p.length + 1, 0);
-    const charMs = Math.min(45, Math.max(5, 2600 / total));
-    const start = performance.now();
-    const generation = run;
-    const step = now => {
-      if (generation !== run) return;
-      let left = still.matches ? Infinity : Math.floor((now - start) / charMs) + 1;
-      for (const p of patch.pieces) {
-        if (left <= 0) break;
-        if (p.line) openLine(p.line);
-        grow(p, Math.min(left, p.length));
-        left -= p.length + 1;
+  // Words glide down one by one, and the green box grows with them.
+  const playAdd = async ({ box, words, length }, alive) => {
+    for (let c = 0; c < length; c++) {
+      if (!alive()) return;
+      setWidth(box, c + 1);
+      for (const { word, col } of words) if (col === c) {
+        word.style.opacity = 1;
+        move(word, [{ transform: 'translateY(-28px)' }, { transform: 'none' }], spatial);
+        move(word, [{ opacity: 0 }, { opacity: 1 }], effects);
       }
-      if (left <= 0) requestAnimationFrame(step);
-      else file.dispatchEvent(new CustomEvent('played'));
-    };
-    requestAnimationFrame(step);
+      await wait(CHAR_MS);
+    }
+  };
+  // The red box wraps the text, the marker shows up, then words glide up one by one and the box shrinks.
+  const playDelete = async ({ box, words, length }, marker, alive) => {
+    setWidth(box.firstChild, length);
+    await wait(500);
+    if (!alive()) return;
+    box.firstChild.style.width = '100%';
+    marker.classList.remove('wait');
+    move(marker, [{ transform: 'scale(0)' }, { transform: 'scale(1)' }], spatialFast);
+    await wait(250);
+    for (let c = 0; c < length; c++) {
+      if (!alive()) return;
+      for (const { word, col } of words) if (col === c) {
+        word.style.opacity = 0;
+        move(word, [{ transform: 'none' }, { transform: 'translateY(-28px)' }], spatial);
+        move(word, [{ opacity: 1 }, { opacity: 0 }], effects);
+      }
+      setWidth(box, length - c - 1);
+      await wait(CHAR_MS);
+    }
   };
 
-  const markerFor = patch => {
-    const marker = el('button', 'marker');
+  // --- Markers ---
+  const icon = sign => `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10${sign === '+' ? 'M8 3v10' : ''}" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" fill="none"/></svg>`;
+  const tip = $('tip');
+  const hideTip = () => { tip.hidden = true; };
+  const showTip = (marker, text) => {
+    tip.textContent = text;
+    tip.hidden = false;
+    const m = marker.getBoundingClientRect(), t = tip.getBoundingClientRect();
+    tip.style.left = Math.max(8, Math.min(innerWidth - t.width - 8, m.left)) + 'px';
+    tip.style.top = (m.top - t.height - 6 > 0 ? m.top - t.height - 6 : m.bottom + 6) + 'px';
+  };
+  const markerOf = ({ sign, commit, when, gutter, text }) => {
+    const spot = el('span', 'spot' + (gutter ? ' gutter' : ''));
+    const marker = el('button', 'marker ' + when);
     marker.type = 'button';
-    marker.setAttribute('aria-label', 'The next commit adds text here. Press to play it.');
-    marker.innerHTML = '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M9 3v12M3 9h12" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>';
-    marker.onclick = () => play(patch);
-    if (!still.matches) marker.animate([{ transform: 'scale(0)' }, { transform: 'scale(1)' }], { ...spatialFast, delay: 250 });
-    patch.marker = marker;
-    return marker;
-  };
-
-  // --- Draw the file as it was before this commit, with every patch waiting in place ---
-  const file = $('file');
-  let watcher, run = 0;
-  const draw = () => {
-    run++;
-    watcher?.disconnect();
-    file.replaceChildren();
-    const example = examples[$('example').value];
-    $('title').textContent = example.title;
-    $('name').textContent = example.name;
-    const patches = example.patches.map(p => ({ ...p })).sort((a, b) => a.at - b.at);
-    const anchors = new Map();
-    let offset = 0;
-    for (const text of example.base.split('\n')) {
-      const end = offset + text.length;
-      const line = el('div', 'line');
-      let from = offset;
-      for (const patch of patches.filter(p => p.at >= offset && p.at <= end && !p.pieces)) {
-        const block = patch.text.endsWith('\n') && patch.at === offset;
-        if (block) {
-          // Whole new lines go in above this line.
-          if (patch.when === 'next') {
-            const spot = el('div', 'spot block');
-            spot.append(markerFor(patch));
-            file.append(spot);
-          }
-          patch.pieces = patch.text.slice(0, -1).split('\n').map(t => {
-            const p = piece(t);
-            p.line = el('div', 'line new');
-            p.line.append(p.box);
-            file.append(p.line);
-            return p;
-          });
-        } else {
-          line.append(example.base.slice(from, patch.at));
-          from = patch.at;
-          if (patch.when === 'next') {
-            const spot = el('span', 'inline');
-            spot.append(markerFor(patch));
-            line.append(spot);
-          }
-          patch.pieces = [piece(patch.text)];
-          line.append(patch.pieces[0].box);
-        }
-        if (patch.when === 'this') anchors.set(line, patch);
-      }
-      line.append(example.base.slice(from, end) || (line.childNodes.length ? '' : '\u200b'));
-      file.append(line);
-      offset = end + 1;
+    marker.innerHTML = icon(sign);
+    const what = sign === '+' ? 'adds text here' : 'deletes text here';
+    marker.setAttribute('aria-label', when === 'now' ? `This commit deleted "${text}"` : `Commit ${commits[commit].hash} ${what}. Go to it.`);
+    if (when !== 'now') marker.onclick = () => go(commit);
+    if (text) {
+      marker.onmouseenter = marker.onfocus = () => showTip(marker, text);
+      marker.onmouseleave = marker.onblur = hideTip;
     }
-    // A patch of this commit plays when its place in the file enters the screen.
-    const generation = run;
-    watcher = new IntersectionObserver(entries => {
-      for (const e of entries) if (e.isIntersecting) {
-        watcher.unobserve(e.target);
-        setTimeout(() => generation === run && play(anchors.get(e.target)), 600);
-      }
-    }, { rootMargin: '0px 0px -15% 0px' });
-    for (const line of anchors.keys()) watcher.observe(line);
+    spot.append(marker);
+    return { spot, marker };
   };
 
-  examples.forEach((e, i) => $('example').add(new Option(e.title, i)));
-  $('example').onchange = draw;
+  // --- Draw the file as it was before commit `now`, then play each edit as it enters the screen ---
+  const file = $('file');
+  let current = 1, run = 0, watcher;
+  const draw = () => {
+    const id = ++run, alive = () => id === run;
+    watcher?.disconnect();
+    hideTip();
+    const before = commits[current - 1].text, markers = markersAt(current);
+    const newLine = () => el('div', 'line');
+    let line = newLine(), old = 0, at = 0;
+    const steps = new Map();
+    file.replaceChildren(line);
+    const markersUpTo = (end, add) => { while (markers.length && markers[0].at <= end) add(markers.shift()); };
+    const keep = text => {
+      for (const char of text) {
+        markersUpTo(at, m => line.append(markerOf(m).spot));
+        if (char === '\n') file.append(line = newLine()); else line.append(char);
+        at++;
+      }
+    };
+    for (const e of placed(current)) {
+      keep(before.slice(old, e.at));
+      markersUpTo(at, m => line.append(markerOf(m).spot));
+      old = e.at + e.remove.length;
+      if (e.remove.includes('\n') || (e.add.includes('\n') && !(e.col === 1 && e.add.endsWith('\n'))))
+        throw new Error('This prototype can add whole lines, but cannot delete or split them yet');
+      const plays = [], host = line;
+      if (e.remove) {
+        const box = boxOf(e.remove, 'del');
+        box.box.style.width = box.length + 'ch';
+        const { spot, marker } = markerOf({ sign: '-', when: 'now', text: e.remove });
+        marker.classList.add('wait');
+        line.append(spot, box.box);
+        plays.push(() => playDelete(box, marker, alive));
+      }
+      if (e.add.endsWith('\n')) {
+        for (const text of e.add.slice(0, -1).split('\n')) {
+          const row = el('div', 'line new'), box = boxOf(text, 'ins');
+          row.append(box.box);
+          line.before(row);
+          plays.push(async () => {
+            row.classList.remove('new');
+            move(row, [{ height: 0, paddingTop: 0 }, { height: '64px', paddingTop: '34px' }], spatial);
+            await playAdd(box, alive);
+          });
+        }
+      } else if (e.add) {
+        const box = boxOf(e.add, 'ins'), start = at, waiting = [];
+        markersUpTo(at + e.add.length - 1, m => {
+          const { spot, marker } = markerOf(m);
+          spot.style.left = m.at - start + 'ch';
+          marker.classList.add('wait');
+          waiting.push(marker);
+          box.box.append(spot);
+        });
+        line.append(box.box);
+        plays.push(async () => {
+          await playAdd(box, alive);
+          for (const m of waiting) m.classList.remove('wait');
+        });
+      }
+      at += e.add.length;
+      steps.set(host, [...(steps.get(host) || []), ...plays]);
+    }
+    keep(before.slice(old));
+    markersUpTo(Infinity, m => line.append(markerOf(m).spot));
+
+    // Edits on screen at the same time play one after another, top to bottom.
+    file.dataset.state = 'waiting';
+    let queue = wait(700), left = steps.size;
+    watcher = new IntersectionObserver(entries => {
+      for (const entry of entries) if (entry.isIntersecting) {
+        watcher.unobserve(entry.target);
+        queue = queue.then(async () => {
+          for (const play of steps.get(entry.target)) if (alive()) await play();
+          if (alive() && !--left) file.dataset.state = 'played';
+        });
+      }
+    }, { threshold: 0.6 });
+    for (const host of steps.keys()) watcher.observe(host);
+  };
+
+  // --- The timeline: one circle for each commit in the PR ---
+  const dots = commits.slice(1).map((c, i) => {
+    const dot = el('button');
+    dot.type = 'button';
+    dot.setAttribute('aria-label', `${c.hash}: ${c.message}`);
+    dot.append(el('i'), el('span', '', c.hash));
+    dot.onclick = () => go(i + 1);
+    $('timeline').append(dot);
+    return dot;
+  });
+  const go = commit => {
+    current = commit;
+    $('message').textContent = commits[commit].message;
+    dots.forEach((dot, i) => i + 1 === commit ? dot.setAttribute('aria-current', 'step') : dot.removeAttribute('aria-current'));
+    move(dots[commit - 1].firstChild, [{ transform: 'scale(.5)' }, { transform: 'scale(1)' }], spatialFast);
+    draw();
+  };
   $('replay').onclick = draw;
-  draw();
+  addEventListener('scroll', hideTip, true);
+  go(1);
 }
 </script>
 </body>

@@ -5,7 +5,8 @@ what: Papa said they want "a code reviewing tool that makes it easy for me to co
 | --- | ------------------------------------------------ | ---------------------------------------- |
 | M1  | [ ] Draw the idea in Penpot, using the example PR | Drawn, waiting for Papa to look at it    |
 | M2  | [x] Draw the onion diff in Penpot                | Done, "yeah its right"                   |
-| M3  | [ ] Playable onion diff, `onion-diff.html`, motion from the Material 3 Expressive springs | Built, waiting for Papa to try it |
+| M3  | [x] Playable onion diff, `onion-diff.html`, motion from the Material 3 Expressive springs | Done, "pretty neat" |
+| M4  | [ ] Dummy PR in the same page: timeline circles, deletes, tooltip, jumping markers | Built, waiting for Papa to try it |
 
 Example PR: https://github.com/accidentallyc/allspice-server/pull/35 (private repo, so none of its contents go in this public repo)
 Working branch: `feature/prototype`
@@ -29,7 +30,9 @@ Each step: agree on the artifact, Claude makes it, we talk about it, then agree 
 - **Pin**: "you can pin a file to permanently track it across commits"
 - **Onion diff**: "a diff that contains both the past and the future against the current file" (`features.md`). Behaviour is in `onion-diff.feature`.
 - **Marker**: shows where the past or next commit changes the text. "The marker is like a chat bubble with either the icon of a (+) or a (-)"
-- **Played**: "when the patches are physically applied". Entering the screen plays a patch. "There are other ways to play like by pressing the marker"
+- **Played**: "when the patches are physically applied". Entering the screen plays a patch.
+- **Pressing a future marker**: moves the timeline to the next commit that contains that patch, which is not always the next commit. The patch plays there. Papa's feature file calls the timeline circles "the tracker".
+- **Swap**: "A delete then an add i assume"
 
 ## Design so far
 
@@ -60,16 +63,17 @@ Second drawing, "Still the same but new things":
 ## Open Items
 
 - D1 - Are the three blue boxes still commit cards with notes on them (board A), or three different panels for one commit (board B)? The captions fit both.
-- D2 - Answered in `onion-diff.feature` for additions, and drawn on board C. How a removal looks when it is played is not described yet.
+- D2 - Answered. Additions and subtractions are in `onion-diff.feature`, and a swap is a delete then an add.
 - D3 - What is the pink panel for? Its behaviour is described, its contents are not.
 - D4 - Every commit in the example PR changes one file, so it cannot show many page items in one card.
-- D7 - Answered. "if the previous commit added text, then it should be a reuglar text from the POV of the current commit". So a past addition gets no marker. When a past marker does show is not settled.
+- D7 - Answered. "if the previous commit added text, then it should be a reuglar text from the POV of the current commit". So the page only shows past markers for deletions. Pressing one goes back to that commit, which is Claude's extension of "in reverese".
 - D8 - Dropped, because the page moves to a dummy commit. "Lets use a dummy commit instead so we can control"
-- D9 - Answered, "Yeah that works for me". A patch is `{ from, to, file, edits }` and an edit is `{ line, col, remove, add }`. The rules and examples are in `onion-diff.feature`. The page does not use this shape yet.
-- Whole added lines are not in `onion-diff.feature`. The page opens the line first, then plays it like a mid-line addition. The marker for them sits left of the text. Both are Claude's extension.
+- D9 - Answered, "Yeah that works for me". A patch is `{ from, to, file, edits }` and an edit is `{ line, col, remove, add }`. The rules and examples are in `onion-diff.feature`. The page generates and plays this shape.
+- Claude's extensions in the page, not in `onion-diff.feature`: whole new lines (the line opens first, marker sits left of the text), red markers for this commit's deletions and dark ones for other commits, two markers on a swap, edits on screen play one after another, and the nearest commit wins when two want the same spot.
+- The page cannot delete or split whole lines yet.
 
 ## References
 
-- `onion-diff.html`: the four scenarios, plus a real commit when `onion-diff.local.js` is next to it
+- `onion-diff.html`: a dummy PR of five commits on `hello.txt`
 - `features.md` and `onion-diff.feature`, both written by Papa
 - Penpot file "Flight Patgh", Page 1: boards A and B (D1), board C (onion diff)

@@ -4,8 +4,8 @@ what: Papa said they want "a code reviewing tool that makes it easy for me to co
 | ID  | Item                                             | Status                                   |
 | --- | ------------------------------------------------ | ---------------------------------------- |
 | M1  | [ ] Draw the idea in Penpot, using the example PR | Drawn, waiting for Papa to look at it    |
-| M2  | [ ] Draw the onion diff in Penpot                | Drawn, waiting for Papa to look at it    |
-| M3  | [ ] Playable onion diff, one HTML file in the repo root, motion inspired by Material 3 Expressive | Todo, after M2 |
+| M2  | [x] Draw the onion diff in Penpot                | Done, "yeah its right"                   |
+| M3  | [ ] Playable onion diff, `onion-diff.html`, motion from the Material 3 Expressive springs | Built, waiting for Papa to try it |
 
 Example PR: https://github.com/accidentallyc/allspice-server/pull/35 (private repo, so none of its contents go in this public repo)
 Working branch: `feature/prototype`
@@ -63,9 +63,12 @@ Second drawing, "Still the same but new things":
 - D2 - Answered in `onion-diff.feature` for additions, and drawn on board C. How a removal looks when it is played is not described yet.
 - D3 - What is the pink panel for? Its behaviour is described, its contents are not.
 - D4 - Every commit in the example PR changes one file, so it cannot show many page items in one card.
-- D7 - Does a past marker flip its icon? The past is "similar to future but in reverese (a marker)". Say the past commit added text: (+) says what it did, (-) says what going back does. Board C draws (+).
+- D7 - Answered. "if the previous commit added text, then it should be a reuglar text from the POV of the current commit". So a past addition gets no marker. When a past marker does show is not settled.
+- D8 - May text from the private example PR go in this public repo? Until Papa says yes, it stays in `onion-diff.local.js`, which git ignores.
+- Whole added lines are not in `onion-diff.feature`. The page opens the line first, then plays it like a mid-line addition. The marker for them sits left of the text. Both are Claude's extension.
 
 ## References
 
+- `onion-diff.html`: the four scenarios, plus a real commit when `onion-diff.local.js` is next to it
 - `features.md` and `onion-diff.feature`, both written by Papa
 - Penpot file "Flight Patgh", Page 1: boards A and B (D1), board C (onion diff)

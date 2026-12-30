@@ -65,7 +65,7 @@ Second drawing, "Still the same but new things":
 - D4 - Every commit in the example PR changes one file, so it cannot show many page items in one card.
 - D7 - Answered. "if the previous commit added text, then it should be a reuglar text from the POV of the current commit". So a past addition gets no marker. When a past marker does show is not settled.
 - D8 - Dropped, because the page moves to a dummy commit. "Lets use a dummy commit instead so we can control"
-- D9 - What does a patch look like as data? "i wanted to generate dtos or some way data structure for patches so its easier to manage". Claude proposed one edit shape (line, col, remove, add) in the thread, not agreed yet. It fills the `<help me here>` spots in `onion-diff.feature`.
+- D9 - Answered, "Yeah that works for me". A patch is `{ from, to, file, edits }` and an edit is `{ line, col, remove, add }`. The rules and examples are in `onion-diff.feature`. The page does not use this shape yet.
 - Whole added lines are not in `onion-diff.feature`. The page opens the line first, then plays it like a mid-line addition. The marker for them sits left of the text. Both are Claude's extension.
 
 ## References

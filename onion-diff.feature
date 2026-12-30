@@ -3,6 +3,9 @@ Feature: Onion Diff
     # Entering the screen plays it. There are other ways to play it, like pressing the marker.
 
     Rule: Generating patch from commits
+        # A patch is the change to one file between two commits. It holds a list of edits.
+        # An empty "remove" is an addition, an empty "add" is a subtraction, and both filled is an edit.
+        # "line" and "col" start at 1 and point into the old text. Edits are found word by word.
 
         Scenario: Additons only
             Given I have commit "aaa1" with hello.txt
@@ -15,7 +18,9 @@ Feature: Onion Diff
             """
             Then It generates this patch
             """
-            <help me here>
+            { "from": "aaa1", "to": "bbb2", "file": "hello.txt", "edits": [
+              { "line": 1, "col": 4, "remove": "", "add": " bar" }
+            ] }
             """
 
         Scenario: Subtraction
@@ -29,7 +34,9 @@ Feature: Onion Diff
             """
             Then It generates this patch
             """
-            <help me here>
+            { "from": "aaa1", "to": "bbb2", "file": "hello.txt", "edits": [
+              { "line": 1, "col": 4, "remove": " bar", "add": "" }
+            ] }
             """
 
         Scenario: Edits
@@ -43,21 +50,27 @@ Feature: Onion Diff
             """
             Then It generates this patch
             """
-            <help me here>
+            { "from": "aaa1", "to": "bbb2", "file": "hello.txt", "edits": [
+              { "line": 1, "col": 5, "remove": "bar", "add": "baz" }
+            ] }
             """
 
-        Scenario: All 3 is this even possible?
+        Scenario: Addition, edit and subtraction in one patch
             Given I have commit "aaa1" with hello.txt
             """
-            foo bar
+            foo bar qux old
             """
             And I have commit "bbb2" with hello.txt
             """
-            bite baz
+            new foo baz qux
             """
             Then It generates this patch
             """
-            <help me here>
+            { "from": "aaa1", "to": "bbb2", "file": "hello.txt", "edits": [
+              { "line": 1, "col": 1, "remove": "", "add": "new " },
+              { "line": 1, "col": 5, "remove": "bar", "add": "baz" },
+              { "line": 1, "col": 12, "remove": " old", "add": "" }
+            ] }
             """
 
 

@@ -90,6 +90,8 @@ Nav panel (the pink one), from Papa:
 - "make a section for choosing the branches. a section for target branch (default to master - discuss later)"
 - "initial workflow is for user to pull all branches, and this revieww is a branch to branch"
 - "a section for all files changes between thee two. Theres no per commit view of the file tree yet"
+- N1, answered "ye": pulling all branches is something you do yourself with git, before opening the app
+- Scenarios are in `features/nav-pane.feature`, drawn on board G
 - The aim: "I want us to get to the point whwere we can food-dog our own app"
 
 ## Open Items
@@ -135,4 +137,4 @@ Nav panel (the pink one), from Papa:
 - `onion-diff.html`: a dummy PR of five commits on four small files
 - `docs/features.md` and `features/review-pane.feature`, started by Papa
 - `features/onion-diff.feature`: the data structure, split out of what is now `features/review-pane.feature`
-- Penpot file "Flight Patgh", Page 1: boards A and B (D1), board C (onion diff), board D (diff panel), board E (two diff panels), board F (ALL pressed)
+- Penpot file "Flight Path", Page 1: boards A and B (D1), board D (diff panel), board E (two diff panels), board F (ALL pressed), board G (nav pane). Board C was deleted, as Papa asked

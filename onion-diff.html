@@ -114,7 +114,7 @@ h1{font-size:16px;font-weight:600;margin:0}
   const names = Object.keys(history[0].files);
   const textAt = (name, i) => { while (!(name in history[i].files)) i--; return history[i].files[name]; };
 
-  // --- Commits to patches, in the shape from patch.feature ---
+  // --- Commits to patches, in the shape from onion-diff.feature ---
   // An edit is a selection in the old text: { start, end, remove, add }. Lines and cols start at 1, and `end` is included.
   const placeOf = (text, offset) => {
     const lines = text.slice(0, offset).split('\n');

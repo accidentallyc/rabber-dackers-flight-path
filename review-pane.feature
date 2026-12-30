@@ -1,4 +1,4 @@
-Feature: Onion Diff
+Feature: Review Pane
     # A patch is "played" when it is physically applied to the text.
     # Entering the screen plays it. There are other ways to play it, like pressing the marker.
 
@@ -142,3 +142,20 @@ Feature: Onion Diff
             Given I have future-patch with one edit that adds 10 new lines at line 2
             When the patch enters the screen and is played
             Then I see one sideways future-patch marker, above line 2
+
+    Rule: The review pane starts on the whole PR
+
+        Background:
+            Given I have a PR with commits "aaa1", "bbb2", "ccc3", "ddd4" and "eee5"
+
+        Scenario: Opening the review pane
+            When I open the review pane
+            Then I am on commit "eee5"
+            # Built against the first commit in the PR
+            And the onion diff goes from "aaa1" to "eee5" with "eee5" as the reference
+
+        Scenario: Going to one commit
+            Given I opened the review pane
+            When I press the timeline circle for "ccc3"
+            # One commit back and one commit forward. There is no way to get the whole PR back yet
+            Then the onion diff goes from "bbb2" to "ddd4" with "ccc3" as the reference

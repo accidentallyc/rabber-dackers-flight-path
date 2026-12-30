@@ -76,8 +76,9 @@ Diff panel, from Papa:
 
 ## Open Items
 
-- D16 - What plays when the review pane loads? "By default the review-pane loads on the last commit. Then has an onion thats built against the first commit", but D7 says text a past commit added is regular text. Together, nothing would play on load.
-- D17 - Is "the first commit" the file before the PR's first commit, or after it? If after, the first commit's own changes never show.
+- D16 - Partly answered. On load "it is a regular text, but the initial onion diff just so happens to incompass every commit. Then when they click throug the individual commits, it fals back to +1 -1 onion with no way to restore to full diff yet". Still open: whether the big chunk plays on load.
+- D18 - With a +1 -1 onion, a future marker can only point at the next commit. The scenario "Pressing a future marker" says "the future-patch is not always the next". Which one wins?
+- D17 - Answered, "first commit in this pr". Read as: the first commit's own changes do not show on load.
 - D11 - Answered. "when youre on a commit. It shows all files changed in that commit. Unpinned it means that a diff panel can disappear if next commit it hasnt changed". Scenarios are in `review-pane.feature`, for Papa to refine.
 - D12 - Answered. "It just keeps going right wwhich means there needs to be a means to scroll it."
 - D13 - Parked by Papa, "i have a special idea for this so pin for later". "For now its jusut a scroll right then scroll up and down if the box is focused."

@@ -1,5 +1,5 @@
 Feature: Onion Diff
-    # The data structure that the onion diff plays. How it looks on screen is in onion-diff.feature.
+    # The data structure that the onion diff plays. How it looks on screen is in review-pane.feature.
 
     Rule: Generating patch from commits
         # A patch is the change to one file between two commits. It holds a list of edits.
@@ -137,3 +137,83 @@ Feature: Onion Diff
               { "start": { "line": 2, "col": 1 }, "end": { "line": 3, "col": 7 }, "remove": "foo bar\none two", "add": "bite baz\nfour five" }
             ] }
             """
+
+    Rule: An onion diff can span any N commits
+        # One commit is the reference. The past is everything from the first commit of the span to the reference.
+        # The future is everything from the reference to the last commit of the span.
+        # Each side is one patch, however many commits it covers, so many changes in one place become one edit.
+
+        Background:
+            Given I have commit "aaa1" with hello.txt
+            """
+            top
+            bottom
+            """
+            And I have commit "bbb2" with hello.txt
+            """
+            top
+            b1
+            b2
+            b3
+            bottom
+            """
+            And I have commit "ccc3" with hello.txt
+            """
+            top
+            b1
+            b2
+            b3
+            c1
+            c2
+            c3
+            bottom
+            """
+            And I have commit "ddd4" with hello.txt
+            """
+            top
+            b1
+            b2
+            b3
+            c1
+            c2
+            c3
+            d1
+            d2
+            d3
+            bottom
+            """
+
+        Scenario: The reference is the first commit
+            Given the onion diff goes from "aaa1" to "ddd4" with "aaa1" as the reference
+            Then It has no past
+            And the future is this patch
+            """
+            { "from": "aaa1", "to": "ddd4", "file": "hello.txt", "edits": [
+              { "start": { "line": 2, "col": 1 }, "remove": "", "add": "b1\nb2\nb3\nc1\nc2\nc3\nd1\nd2\nd3\n" }
+            ] }
+            """
+
+        Scenario: The reference is in the middle
+            Given the onion diff goes from "aaa1" to "ddd4" with "bbb2" as the reference
+            Then the past is this patch
+            """
+            { "from": "aaa1", "to": "bbb2", "file": "hello.txt", "edits": [
+              { "start": { "line": 2, "col": 1 }, "remove": "", "add": "b1\nb2\nb3\n" }
+            ] }
+            """
+            And the future is this patch
+            """
+            { "from": "bbb2", "to": "ddd4", "file": "hello.txt", "edits": [
+              { "start": { "line": 5, "col": 1 }, "remove": "", "add": "c1\nc2\nc3\nd1\nd2\nd3\n" }
+            ] }
+            """
+
+        Scenario: The reference is the last commit
+            Given the onion diff goes from "aaa1" to "ddd4" with "ddd4" as the reference
+            Then the past is this patch
+            """
+            { "from": "aaa1", "to": "ddd4", "file": "hello.txt", "edits": [
+              { "start": { "line": 2, "col": 1 }, "remove": "", "add": "b1\nb2\nb3\nc1\nc2\nc3\nd1\nd2\nd3\n" }
+            ] }
+            """
+            And It has no future

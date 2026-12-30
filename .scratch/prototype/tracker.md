@@ -76,6 +76,7 @@ Diff panel, from Papa:
 - D11 - Answered. "when youre on a commit. It shows all files changed in that commit. Unpinned it means that a diff panel can disappear if next commit it hasnt changed". Scenarios are in `onion-diff.feature`, for Papa to refine.
 - D12 - Answered. "It just keeps going right wwhich means there needs to be a means to scroll it."
 - D13 - Parked by Papa, "i have a special idea for this so pin for later". "For now its jusut a scroll right then scroll up and down if the box is focused."
+- D15 - Answered, "stay seperate". A word that stays the same splits a change into separate edits: "fundamently its a different edit".
 - D14 - Answered, "Perfecto". A patch lower down in a panel still waits until it enters the screen itself, even when the panel is more than 50% visible.
 - On board D, a line only gets a marker row if it has markers, and the row has no line number. Both are Claude's reading.
 - D10 - Answered, "THis is okay". Line numbers are those of the file after the current commit, so a new line pushes the numbers below it up by one.

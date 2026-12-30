@@ -32,7 +32,7 @@ Each step: agree on the artifact, Claude makes it, we talk about it, then agree 
 - **Page item**: one changed file inside a card. Confirmed by Papa.
 - **Three states of a page item**: "already displayed", "the current pag eitem being displayed (only 1 card allowed but cards have many page items in this)", and "items that have yet to be displayed"
 - **Pin**: "you can pin a file to permanently track it across commits"
-- **Onion diff**: "a diff that contains both the past and the future against the current file" (`features.md`). It "can be generated between any N commits", and a diff over many commits "turns many changes into 1 big chunk". This is the data, in `onion-diff.feature`.
+- **Onion diff**: "a diff that contains both the past and the future against the current file" (`docs/features.md`). It "can be generated between any N commits", and a diff over many commits "turns many changes into 1 big chunk". This is the data, in `features/onion-diff.feature`.
 - **Marker**: shows where the past or next commit changes the text. "The marker is like a chat bubble with either the icon of a (+) or a (-)"
 - **Played**: "when the patches are physically applied". Entering the screen plays a patch.
 - **Pressing a future marker**: moves the timeline to the next commit that contains that patch, which is not always the next commit. The patch plays there. Papa's feature file calls the timeline circles "the tracker".
@@ -78,15 +78,27 @@ Diff panel, from Papa:
 
 ALL button, from Papa: after the last commit circle, "a buttons ame size as the trackers but with an (A) . And instead of the commit sha it says ALL. This button does a special onion diff that temporarily shows all changed files (as if they were all pinned)". Drawn on boards D, E and F. It now plays on `onion-diff.html`, which opens on ALL: "Can preselt the default to ALL?" (this replaces opening on the last commit).
 
+Server, from Papa's notes in `docs/architecture.md`, now a diagram there:
+
+1. "Nodejs? server because we want to stream where possible so wew cana have a smooth experience". "iirc nodejs might be fast at streaming but it eats alot of memory, is there an alternative? wwould python be better?"
+2. "The server sits within your local computer (and could be in cloud later), but main intent is local"
+3. "Server does all the git related commands including patch generation and the FE just streams data back and forth"
+
 ## Open Items
 
 - D16 - Answered. Only the commit you are on animates. "anything that wouldve been animated in bbb2, if i were on ccc3 is just a regular textx". So an onion diff has three parts: past, this commit and future. Papa: "Yes update please."
 - D18 - Answered, "It can like today. They can change the size of the onion in a future feature." So future markers can skip ahead, and the earlier "+1 -1 onion" is not a limit for now.
+- R1 - Which runtime for the server? Measured on Claude's cloud machine, piping one 205 MB `git show` over HTTP. Peak memory of the server process, and time:
+  - Node 22: 78 MB, 1.4 s
+  - Bun 1.4: 31 MB, 1.5 s
+  - Python 3.13 (asyncio): 20 MB, 1.4 s
+  - Go 1.27: 7 MB, 1.3 s
+- R2 - The prototype's patch code keeps a table of (words before x words after), so its memory grows with file size in any language. It needs a cheaper way before it moves to the server.
 - D19 - Answered. "for the special onion diff, it acts as if all the references are from this "commit"" and "bbb1 against a squash of everything. Which is how (A) behaves". Then: "in that sense all the rules still apply right?" Read as: ALL is one squashed commit compared with the first commit in the PR (bbb2 in the dummy PR). Its changes animate, and it has no past and no future. Board F is redrawn this way.
 - D20 - Answered. "first commit ) base branch / last commit ) squashed. I guess the first commmit bbb2 always does it against the base branch". Read as: ALL compares the base branch with the squash of every commit, so every changed file has something to show. This replaces the "compared with the first commit" part of D19. Board F is redrawn this way.
 - D21 - No longer needed. The pane opens on ALL, which always starts at commit-BASE.
 - D17 - Answered, "first commit in this pr". Read as: the first commit's own changes do not show on load.
-- D11 - Answered. "when youre on a commit. It shows all files changed in that commit. Unpinned it means that a diff panel can disappear if next commit it hasnt changed". Scenarios are in `review-pane.feature`, for Papa to refine.
+- D11 - Answered. "when youre on a commit. It shows all files changed in that commit. Unpinned it means that a diff panel can disappear if next commit it hasnt changed". Scenarios are in `features/review-pane.feature`, for Papa to refine.
 - D12 - Answered. "It just keeps going right wwhich means there needs to be a means to scroll it."
 - D13 - Parked by Papa, "i have a special idea for this so pin for later". "For now its jusut a scroll right then scroll up and down if the box is focused."
 - D15 - Answered, "stay seperate". A word that stays the same splits a change into separate edits: "fundamently its a different edit".
@@ -94,18 +106,18 @@ ALL button, from Papa: after the last commit circle, "a buttons ame size as the 
 - On board D, a line only gets a marker row if it has markers, and the row has no line number. Both are Claude's reading.
 - D10 - Answered, "THis is okay". Line numbers are those of the file after the current commit, so a new line pushes the numbers below it up by one.
 - D1 - Are the three blue boxes still commit cards with notes on them (board A), or three different panels for one commit (board B)? The captions fit both.
-- D2 - Answered. Additions and subtractions are in `review-pane.feature`, and a swap is a delete then an add.
+- D2 - Answered. Additions and subtractions are in `features/review-pane.feature`, and a swap is a delete then an add.
 - D3 - What is the pink panel for? Its behaviour is described, its contents are not.
 - D4 - Every commit in the example PR changes one file, so it cannot show many page items in one card.
 - D7 - Answered. "if the previous commit added text, then it should be a reuglar text from the POV of the current commit". So the page only shows past markers for deletions. Pressing one goes back to that commit, which is Claude's extension of "in reverese".
 - D8 - Dropped, because the page moves to a dummy commit. "Lets use a dummy commit instead so we can control"
-- D9 - Answered, then changed: "can we update the datastructure to work as a selection as well?" An edit is now `{ start, end, remove, add }`, so one edit can cover many lines, and changes with only spaces or line breaks between them join into one. The point is fewer markers: "I dont want like 10 markers being displayed". Rules are in `onion-diff.feature`.
-- Claude's extensions in the page, not in `review-pane.feature`: red markers for this commit's deletions and dark ones for other commits, two markers on a swap, a sideways (-) for whole deleted lines, the empty lines closing after their words glide up, patches playing one after another from the left panel to the right, a "not changed in this commit" note on a pinned file, and the nearest commit winning when two want the same spot.
+- D9 - Answered, then changed: "can we update the datastructure to work as a selection as well?" An edit is now `{ start, end, remove, add }`, so one edit can cover many lines, and changes with only spaces or line breaks between them join into one. The point is fewer markers: "I dont want like 10 markers being displayed". Rules are in `features/onion-diff.feature`.
+- Claude's extensions in the page, not in `features/review-pane.feature`: red markers for this commit's deletions and dark ones for other commits, two markers on a swap, a sideways (-) for whole deleted lines, the empty lines closing after their words glide up, patches playing one after another from the left panel to the right, a "not changed in this commit" note on a pinned file, and the nearest commit winning when two want the same spot.
 - The wheel scrolls right until a panel is focused by clicking in it, then up and down inside it. This is Claude's reading of D13 for now.
 
 ## References
 
 - `onion-diff.html`: a dummy PR of five commits on four small files
-- `features.md` and `review-pane.feature`, started by Papa
-- `onion-diff.feature`: the data structure, split out of what is now `review-pane.feature`
+- `docs/features.md` and `features/review-pane.feature`, started by Papa
+- `features/onion-diff.feature`: the data structure, split out of what is now `features/review-pane.feature`
 - Penpot file "Flight Patgh", Page 1: boards A and B (D1), board C (onion diff), board D (diff panel), board E (two diff panels), board F (ALL pressed)

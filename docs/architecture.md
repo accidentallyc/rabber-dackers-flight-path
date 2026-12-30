@@ -6,12 +6,17 @@
 
 ## Diagram
 
-<block>
-turn this code block into a mermaid diagram + continue refinment in chat.
+```mermaid
+flowchart TD
+    subgraph local["Your local computer (the server could be in the cloud later)"]
+        FE["FE: the review pane, in the browser"]
+        Server["Server<br/>does all the git related commands<br/>and generates the patches<br/><i>runtime not decided yet</i>"]
+        Git["git"]
+        Repo[("Your repo")]
+    end
 
-1. Nodejs? server because we want to stream where possible so wew cana have a smooth experience
-    1. iirc nodejs might be fast at streaming but it eats alot of memory, is there an alternative?
-        wwould python be better? 
-2. The server sits within your local computer (and could be in cloud later), but main intent is local
-3. Server does all the git related commands including patch generation and the FE just streams data back and forth
-</block>
+    FE <-->|"streams data back and forth"| Server
+    Server -->|"runs commands"| Git
+    Git -->|"streams output"| Server
+    Git <--> Repo
+```

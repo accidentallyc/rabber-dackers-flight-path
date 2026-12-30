@@ -2,6 +2,65 @@ Feature: Onion Diff
     # A patch is "played" when it is physically applied to the text.
     # Entering the screen plays it. There are other ways to play it, like pressing the marker.
 
+    Rule: Generating patch from commits
+
+        Scenario: Additons only
+            Given I have commit "aaa1" with hello.txt
+            """
+            foo
+            """
+            And I have commit "bbb2" with hello.txt
+            """
+            foo bar
+            """
+            Then It generates this patch
+            """
+            <help me here>
+            """
+
+        Scenario: Subtraction
+            Given I have commit "aaa1" with hello.txt
+            """
+            foo bar
+            """
+            And I have commit "bbb2" with hello.txt
+            """
+            foo
+            """
+            Then It generates this patch
+            """
+            <help me here>
+            """
+
+        Scenario: Edits
+            Given I have commit "aaa1" with hello.txt
+            """
+            foo bar
+            """
+            And I have commit "bbb2" with hello.txt
+            """
+            foo baz
+            """
+            Then It generates this patch
+            """
+            <help me here>
+            """
+
+        Scenario: All 3 is this even possible?
+            Given I have commit "aaa1" with hello.txt
+            """
+            foo bar
+            """
+            And I have commit "bbb2" with hello.txt
+            """
+            bite baz
+            """
+            Then It generates this patch
+            """
+            <help me here>
+            """
+
+
     @commit:this
     Rule: Additions on this commit
 
@@ -40,3 +99,6 @@ Feature: Onion Diff
             Given I have patch with addition "4 "  at col 5
             Then I see the next-patch marker in at the end
             And Final text is "1 3 4 5<MARKER>"
+
+    # If a prev comit had a patch
+    #

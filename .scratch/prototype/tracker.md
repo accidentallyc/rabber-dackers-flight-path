@@ -84,6 +84,14 @@ Server, from Papa's notes in `docs/architecture.md`, now a diagram there:
 2. "The server sits within your local computer (and could be in cloud later), but main intent is local"
 3. "Server does all the git related commands including patch generation and the FE just streams data back and forth"
 
+Nav panel (the pink one), from Papa:
+
+- "the nav panel is similar to vscode where theres a panel and large icons on the left. When you select the icons the panel changes. The only panel now and only icon is a branch explorer"
+- "make a section for choosing the branches. a section for target branch (default to master - discuss later)"
+- "initial workflow is for user to pull all branches, and this revieww is a branch to branch"
+- "a section for all files changes between thee two. Theres no per commit view of the file tree yet"
+- The aim: "I want us to get to the point whwere we can food-dog our own app"
+
 ## Open Items
 
 - D16 - Answered. Only the commit you are on animates. "anything that wouldve been animated in bbb2, if i were on ccc3 is just a regular textx". So an onion diff has three parts: past, this commit and future. Papa: "Yes update please."
@@ -99,7 +107,7 @@ Server, from Papa's notes in `docs/architecture.md`, now a diagram there:
   - The example PR as ALL (52 files): git alone about 65 ms, with our step about 130 to 165 ms. The first file was ready after about 50 ms.
   - A commit with over 300,000 changed lines crashed it (out of memory). When a changed part is that big, git can compare the words too, if each word is put on its own line. Then it took 4 s in total and 54 MB, with the first file after 62 ms.
   - All 310 files came out with the right text. Some are split into edits a little differently than on the page: 27 of the 231 that could be compared.
-- E1 - How should a huge rewritten block look? That big commit gave over 160,000 edits, and "I dont want like 10 markers being displayed".
+- E1 - TODO, "Deal with it later". How should a huge rewritten block look? That big commit gave over 160,000 edits, and "I dont want like 10 markers being displayed".
 - D19 - Answered. "for the special onion diff, it acts as if all the references are from this "commit"" and "bbb1 against a squash of everything. Which is how (A) behaves". Then: "in that sense all the rules still apply right?" Read as: ALL is one squashed commit compared with the first commit in the PR (bbb2 in the dummy PR). Its changes animate, and it has no past and no future. Board F is redrawn this way.
 - D20 - Answered. "first commit ) base branch / last commit ) squashed. I guess the first commmit bbb2 always does it against the base branch". Read as: ALL compares the base branch with the squash of every commit, so every changed file has something to show. This replaces the "compared with the first commit" part of D19. Board F is redrawn this way.
 - D21 - No longer needed. The pane opens on ALL, which always starts at commit-BASE.
@@ -113,7 +121,7 @@ Server, from Papa's notes in `docs/architecture.md`, now a diagram there:
 - D10 - Answered, "THis is okay". Line numbers are those of the file after the current commit, so a new line pushes the numbers below it up by one.
 - D1 - Are the three blue boxes still commit cards with notes on them (board A), or three different panels for one commit (board B)? The captions fit both.
 - D2 - Answered. Additions and subtractions are in `features/review-pane.feature`, and a swap is a delete then an add.
-- D3 - What is the pink panel for? Its behaviour is described, its contents are not.
+- D3 - Answered. The pink panel is the nav panel. See "Nav panel" above.
 - D4 - Every commit in the example PR changes one file, so it cannot show many page items in one card.
 - D7 - Answered. "if the previous commit added text, then it should be a reuglar text from the POV of the current commit". So the page only shows past markers for deletions. Pressing one goes back to that commit, which is Claude's extension of "in reverese".
 - D8 - Dropped, because the page moves to a dummy commit. "Lets use a dummy commit instead so we can control"

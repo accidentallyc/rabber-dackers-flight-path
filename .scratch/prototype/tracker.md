@@ -87,12 +87,13 @@ Diff panel, from Papa:
 - D4 - Every commit in the example PR changes one file, so it cannot show many page items in one card.
 - D7 - Answered. "if the previous commit added text, then it should be a reuglar text from the POV of the current commit". So the page only shows past markers for deletions. Pressing one goes back to that commit, which is Claude's extension of "in reverese".
 - D8 - Dropped, because the page moves to a dummy commit. "Lets use a dummy commit instead so we can control"
-- D9 - Answered, then changed: "can we update the datastructure to work as a selection as well?" An edit is now `{ start, end, remove, add }`, so one edit can cover many lines, and changes with only spaces or line breaks between them join into one. The point is fewer markers: "I dont want like 10 markers being displayed". Rules are in `onion-diff.feature`.
+- D9 - Answered, then changed: "can we update the datastructure to work as a selection as well?" An edit is now `{ start, end, remove, add }`, so one edit can cover many lines, and changes with only spaces or line breaks between them join into one. The point is fewer markers: "I dont want like 10 markers being displayed". Rules are in `patch.feature`.
 - Claude's extensions in the page, not in `onion-diff.feature`: red markers for this commit's deletions and dark ones for other commits, two markers on a swap, a sideways (-) for whole deleted lines, the empty lines closing after their words glide up, patches playing one after another from the left panel to the right, a "not changed in this commit" note on a pinned file, and the nearest commit winning when two want the same spot.
 - The wheel scrolls right until a panel is focused by clicking in it, then up and down inside it. This is Claude's reading of D13 for now.
 
 ## References
 
 - `onion-diff.html`: a dummy PR of five commits on four small files
-- `features.md` and `onion-diff.feature`, both written by Papa
+- `features.md` and `onion-diff.feature`, started by Papa
+- `patch.feature`: the patch data structure, split out of `onion-diff.feature`
 - Penpot file "Flight Patgh", Page 1: boards A and B (D1), board C (onion diff), board D (diff panel), board E (two diff panels)

@@ -95,23 +95,50 @@ Feature: Onion Diff
             And the text from col 7 on is pushed to the right, a char at a time
             # Note: my cols may be off so rely on this final text for intent
             And Final text is "Never gonna to"
+
+    @commit:this
+    Rule: Subtractions
+
+        Background:
+            Given I have text "1 2 3" at line 1 
+
+        Scenario: From start
+            Given I have a patch with delete from cols "1" to "3"
+            When the patch enters the screen and is played
+            Then the red box wraps around the string "1 2"
+            # Animation here is glide up per word, and the green box expands as it glides down
+            And I see the <DEL_MARKER> at col 1
+            And "1 2" is animated out from col 1
+            And Final text is "<DEL_MARKER> 3"
+
+        Scenario: Hovering over <DEL_MARKER>
+            Given I have a patch with delete from cols "1" to "3"
+            When the patch enters the screen and is played
+            And I hover over the <DEL_MARKER>
+            And I see the tooltip instant expand and fut the contents of the deleted text
+            
         
-    @commit:next
+    @commit:future
     Rule: Additions on next commit
     
         Background:
             Given I have text "1 3 5" at line 1 
 
         Scenario: No addition this commit
-            Given I have next-patch with addition "4 "  at col 5
-            Then I see the next-patch marker in at col 5
-            And Final text is "1 3<MARKER>5"
+            Given I have future-patch with addition "4 "  at col 5
+            When the patch enters the screen and is played
+            Then I see the future-patch marker in at col 5
+            And Final text is "1 3<FUTURE_MARKER>5"
 
         Scenario: With addition this commit
-            Given I have next-patch with addition " 6"  at the end
-            Given I have patch with addition "4 "  at col 5
-            Then I see the next-patch marker in at the end
-            And Final text is "1 3 4 5<MARKER>"
+            Given I have future-patch with addition " 6"  at the end
+            And I have patch with addition "4 "  at col 5
+            When the patch enters the screen and is played
+            Then I see the future-patch marker in at the end
+            And Final text is "1 3 4 5<FUTURE_MARKER>"
 
-    # If a prev comit had a patch
-    #
+        Scenario: Pressing a future marker
+            Given I have future-patch with addition " 6"  at the end
+            When the patch enters the screen and is played
+            # What this is implies is that the future-patch is not always the next
+            Then It updates the tracker to the next commit that contains the future-patch

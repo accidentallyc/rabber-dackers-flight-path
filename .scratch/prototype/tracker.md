@@ -7,7 +7,7 @@ what: Papa said they want "a code reviewing tool that makes it easy for me to co
 | M2  | [x] Draw the onion diff in Penpot                | Done, "yeah its right"                   |
 | M3  | [x] Playable onion diff, `onion-diff.html`, motion from the Material 3 Expressive springs | Done, "pretty neat" |
 | M4  | [x] Dummy PR in the same page: timeline circles, deletes, tooltip, jumping markers | Done, "thats so cool" |
-| M5  | [ ] Refine the diff panel in Penpot              | Drawn as board D, waiting for Papa to look at it |
+| M5  | [ ] Refine the diff panel in Penpot              | Drawn as boards D and E, waiting for Papa to look at it |
 
 Example PR: https://github.com/accidentallyc/allspice-server/pull/35 (private repo, so none of its contents go in this public repo)
 Working branch: `feature/prototype`
@@ -67,10 +67,13 @@ Diff panel, from Papa:
 - "Make the markers smaller too (and their text contents)"
 - "the markers create a row above them. As if they are their own line. This is where the sideways future marker goes in as well"
 - It takes most of the space, with "a spot for toolbar at the top for future refinment"
+- The left-most tool is "a pin tiggle button"
+- "2 diff panels on 1 page with a draggable divider in the middle", drawn as board E
 - The right-most tool is "the replay button (refresh circle arrow thing)"
 
 ## Open Items
 
+- D11 - What makes the second diff panel show up? Board E shows a pinned `hello.txt` on the left and `goodbye.txt` from the same commit on the right, which is Claude's guess from "you can pin a file to permanently track it across commits".
 - On board D, a line only gets a marker row if it has markers, and the row has no line number. Both are Claude's reading.
 - D10 - Answered, "THis is okay". Line numbers are those of the file after the current commit, so a new line pushes the numbers below it up by one.
 - D1 - Are the three blue boxes still commit cards with notes on them (board A), or three different panels for one commit (board B)? The captions fit both.
@@ -87,4 +90,4 @@ Diff panel, from Papa:
 
 - `onion-diff.html`: a dummy PR of five commits on `hello.txt`
 - `features.md` and `onion-diff.feature`, both written by Papa
-- Penpot file "Flight Patgh", Page 1: boards A and B (D1), board C (onion diff), board D (diff panel)
+- Penpot file "Flight Patgh", Page 1: boards A and B (D1), board C (onion diff), board D (diff panel), board E (two diff panels)

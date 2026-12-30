@@ -153,9 +153,13 @@ Feature: Review Pane
             Then I am on commit "eee5"
             # Built against the first commit in the PR
             And the onion diff goes from "aaa1" to "eee5" with "eee5" as the reference
+            And only the changes of "eee5" are animated
+            And the text added by earlier commits is regular text
 
         Scenario: Going to one commit
             Given I opened the review pane
             When I press the timeline circle for "ccc3"
-            # One commit back and one commit forward. There is no way to get the whole PR back yet
-            Then the onion diff goes from "bbb2" to "ddd4" with "ccc3" as the reference
+            Then only the changes of "ccc3" are animated
+            And the text added by "bbb2" is regular text
+            # A future marker is not always for the next commit. Changing the size of the onion is a future feature
+            And I can see future markers for "ddd4" and for "eee5"

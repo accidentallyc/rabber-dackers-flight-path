@@ -139,9 +139,11 @@ Feature: Onion Diff
             """
 
     Rule: An onion diff can span any N commits
-        # One commit is the reference. The past is everything from the first commit of the span to the reference.
-        # The future is everything from the reference to the last commit of the span.
-        # Each side is one patch, however many commits it covers, so many changes in one place become one edit.
+        # One commit is the reference. An onion diff has three parts around it, and each part is one patch:
+        #   past    from the first commit of the span to the commit before the reference. Already applied, so it does not animate
+        #   this    what the reference commit itself changed. Only this part animates
+        #   future  from the reference to the last commit of the span. Not applied yet
+        # A part can cover many commits, and then many changes in one place become one edit.
 
         Background:
             Given I have commit "aaa1" with hello.txt
@@ -194,17 +196,23 @@ Feature: Onion Diff
             """
 
         Scenario: The reference is in the middle
-            Given the onion diff goes from "aaa1" to "ddd4" with "bbb2" as the reference
+            Given the onion diff goes from "aaa1" to "ddd4" with "ccc3" as the reference
             Then the past is this patch
             """
             { "from": "aaa1", "to": "bbb2", "file": "hello.txt", "edits": [
               { "start": { "line": 2, "col": 1 }, "remove": "", "add": "b1\nb2\nb3\n" }
             ] }
             """
+            And this commit is this patch
+            """
+            { "from": "bbb2", "to": "ccc3", "file": "hello.txt", "edits": [
+              { "start": { "line": 5, "col": 1 }, "remove": "", "add": "c1\nc2\nc3\n" }
+            ] }
+            """
             And the future is this patch
             """
-            { "from": "bbb2", "to": "ddd4", "file": "hello.txt", "edits": [
-              { "start": { "line": 5, "col": 1 }, "remove": "", "add": "c1\nc2\nc3\nd1\nd2\nd3\n" }
+            { "from": "ccc3", "to": "ddd4", "file": "hello.txt", "edits": [
+              { "start": { "line": 8, "col": 1 }, "remove": "", "add": "d1\nd2\nd3\n" }
             ] }
             """
 
@@ -212,8 +220,14 @@ Feature: Onion Diff
             Given the onion diff goes from "aaa1" to "ddd4" with "ddd4" as the reference
             Then the past is this patch
             """
-            { "from": "aaa1", "to": "ddd4", "file": "hello.txt", "edits": [
-              { "start": { "line": 2, "col": 1 }, "remove": "", "add": "b1\nb2\nb3\nc1\nc2\nc3\nd1\nd2\nd3\n" }
+            { "from": "aaa1", "to": "ccc3", "file": "hello.txt", "edits": [
+              { "start": { "line": 2, "col": 1 }, "remove": "", "add": "b1\nb2\nb3\nc1\nc2\nc3\n" }
+            ] }
+            """
+            And this commit is this patch
+            """
+            { "from": "ccc3", "to": "ddd4", "file": "hello.txt", "edits": [
+              { "start": { "line": 8, "col": 1 }, "remove": "", "add": "d1\nd2\nd3\n" }
             ] }
             """
             And It has no future

@@ -74,10 +74,13 @@ Diff panel, from Papa:
 - "2 diff panels on 1 page with a draggable divider in the middle", drawn as board E
 - The right-most tool is "the replay button (refresh circle arrow thing)"
 
+ALL button, from Papa: after the last commit circle, "a buttons ame size as the trackers but with an (A) . And instead of the commit sha it says ALL. This button does a special onion diff that temporarily shows all changed files (as if they were all pinned)". Drawn on boards D, E and F.
+
 ## Open Items
 
-- D16 - Partly answered. On load "it is a regular text, but the initial onion diff just so happens to incompass every commit. Then when they click throug the individual commits, it fals back to +1 -1 onion with no way to restore to full diff yet". Still open: whether the big chunk plays on load.
-- D18 - With a +1 -1 onion, a future marker can only point at the next commit. The scenario "Pressing a future marker" says "the future-patch is not always the next". Which one wins?
+- D16 - Answered. Only the commit you are on animates. "anything that wouldve been animated in bbb2, if i were on ccc3 is just a regular textx". So an onion diff has three parts: past, this commit and future. Papa: "Yes update please."
+- D18 - Answered, "It can like today. They can change the size of the onion in a future feature." So future markers can skip ahead, and the earlier "+1 -1 onion" is not a limit for now.
+- D19 - Which commit are you on after pressing ALL, and what animates? Board F guesses the last commit, the same as on load.
 - D17 - Answered, "first commit in this pr". Read as: the first commit's own changes do not show on load.
 - D11 - Answered. "when youre on a commit. It shows all files changed in that commit. Unpinned it means that a diff panel can disappear if next commit it hasnt changed". Scenarios are in `review-pane.feature`, for Papa to refine.
 - D12 - Answered. "It just keeps going right wwhich means there needs to be a means to scroll it."
@@ -101,4 +104,4 @@ Diff panel, from Papa:
 - `onion-diff.html`: a dummy PR of five commits on four small files
 - `features.md` and `review-pane.feature`, started by Papa
 - `onion-diff.feature`: the data structure, split out of what is now `review-pane.feature`
-- Penpot file "Flight Patgh", Page 1: boards A and B (D1), board C (onion diff), board D (diff panel), board E (two diff panels)
+- Penpot file "Flight Patgh", Page 1: boards A and B (D1), board C (onion diff), board D (diff panel), board E (two diff panels), board F (ALL pressed)

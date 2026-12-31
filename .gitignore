@@ -1,2 +1,6 @@
 # Real commits from a private repo, for onion-diff.html
 onion-diff.local.js
+
+# The built server
+server/flight-path
+server/flight-path.exe

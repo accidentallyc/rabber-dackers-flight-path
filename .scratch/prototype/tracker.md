@@ -7,8 +7,8 @@ what: Papa said they want "a code reviewing tool that makes it easy for me to co
 | M2  | [x] Onion diff: drawing, data structure, playable page      | Done, "thats so cool"              |
 | M3  | [x] Diff panels, pinning, scrolling, ALL                    | Done, "Beatuiful"                  |
 | M4  | [x] Nav pane: drawing and scenarios                         | Done, boards G and G2              |
-| M5  | [ ] Go server                                               | Handed over in [issue 1](https://github.com/accidentallyc/rabber-dackers-flight-path/issues/1) |
-| M6  | [ ] Nav pane in the playable page                           | Todo                               |
+| M5  | [x] Go server                                               | Built in `server/`, on `feature/server-prototype` |
+| M6  | [x] Nav pane in the page of the server                      | Built, waits for Papa to try it    |
 | M7  | [ ] "food-dog our own app"                                  | Todo                               |
 
 Working branch: `feature/prototype`
@@ -40,9 +40,12 @@ Each step: agree on the artifact, Claude makes it, we talk about it, then agree 
 
 ## Open Items
 
-- S4 - What should the first version of the server let you do?
-- H1 - If `master` has moved on since the branch started, is `commit-BASE` the latest `master`, or the point where the branch started?
-- H2 - After a pull, some branches exist only as `origin/...`. Which ones should the branch list show?
+- S4 - Settled, Papa: "S4b". The first version has the review pane and the branch explorer.
+- H1 - Settled. `commit-BASE` is where the branch started: "is wwhat i imagined".
+- H2 - Open. Papa: "placeholder with behavior b as the placeholder". One row for each branch name, and your own copy comes before the one on `origin`. In code: `BranchesStub`.
+- N6 - Open. Should pressing a file in the changed files do something? No scenario covers it, so nothing happens now.
+- H3 - Open. When master is merged into the branch, that merge plays as one commit, and ALL also shows what came in from master. Is that right?
+- N7 - Open. Panels play one after another, left to right. In a real PR a new file stays blank until the panel before it is done.
 - E1 - Todo, "Deal with it later". How should a huge rewritten block look? One test commit gave over 160,000 edits, and "I dont want like 10 markers being displayed".
 - N3 - Todo, "Dont need to do now". "sort will just be a regular file sort - by name, by date, by extension etc."
 - N5 - The target branch is `master` by default, "discuss later"
@@ -54,7 +57,8 @@ Each step: agree on the artifact, Claude makes it, we talk about it, then agree 
 - `features/`: the behaviour
 - `docs/decisions.md`: what we settled and why
 - `docs/architecture.md`: principles and the server diagram
-- `onion-diff.html`: the playable page, with a dummy PR of five commits
+- `server/readme.md`: how to install and run the server
+- `onion-diff.html`: the playable page, with a dummy PR of five commits. The page of the server started as a copy of it
 - `onion-diff.checks.mjs`: checks for that page, run with the `pr-browser-check` skill
 - `.scratch/prototype/git-word-diff.html`: git's word diff next to our patches
 - `.scratch/prototype/word-step`: a tested Go version of git plus our word step

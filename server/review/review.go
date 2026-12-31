@@ -3,6 +3,7 @@ package review
 
 import (
 	"context"
+	"io"
 
 	"flightpath/git"
 	"flightpath/patch"
@@ -44,8 +45,54 @@ type (
 
 // Stream sends the review of branch against target, one event at a time.
 func Stream(ctx context.Context, repo git.Repo, target, branch string, send func(event any) error) error {
-	/* send the commits */
-	/* send the patches of commit-ALL */
-	/* send the patches of each commit */
+	in, err := repo.Range(ctx, target, branch)
+	if err != nil {
+		return err
+	}
+	if err := send(Commits{"commits", in.Commits}); err != nil {
+		return err
+	}
+	base, err := repo.TextAt(ctx, in.Base)
+	if err != nil {
+		return err
+	}
+	defer base.Close()
+
+	sent := map[string]bool{}
+	sendPatch := func(from, to string, f patch.File) error {
+		if !sent[f.Name] {
+			sent[f.Name] = true
+			text := ""
+			if !f.NoText {
+				if text, err = base.File(f.Name); err != nil {
+					return err
+				}
+			}
+			if err := send(Text{"text", f.Name, text}); err != nil {
+				return err
+			}
+		}
+		return send(Patch{"patch", from, to, f.Name, f.Edits, f.NoText})
+	}
+
+	// ALL first, because a branch opens on ALL.
+	err = repo.DiffAll(ctx, in, func(diff io.Reader) error {
+		return patch.Read(diff, func(f patch.File) error { return sendPatch(Base, All, f) })
+	})
+	if err != nil {
+		return err
+	}
+	before := map[string]string{}
+	previous := Base
+	for _, c := range in.Commits {
+		before[c.Hash] = previous
+		previous = c.Hash
+	}
+	err = repo.DiffEach(ctx, in, func(diff io.Reader) error {
+		return patch.Read(diff, func(f patch.File) error { return sendPatch(before[f.Commit], f.Commit, f) })
+	})
+	if err != nil {
+		return err
+	}
 	return send(Done{"done"})
 }

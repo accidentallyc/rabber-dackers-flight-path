@@ -234,7 +234,7 @@ Feature: Onion Diff
             And It has no future
 
     Rule: commit-BASE and commit-ALL stand for the two ends of the PR
-        # commit-BASE is the base branch, before any commit in the PR. It is a past you cannot navigate to.
+        # commit-BASE is the commit on the base branch where the PR's branch started. Newer commits on the base branch are not in it. It is a past you cannot navigate to.
         # commit-ALL is every commit in the PR squashed into one. It acts like any other commit, so all the rules still apply.
         # The first commit in the PR is always compared with commit-BASE. So is commit-ALL.
 

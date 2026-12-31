@@ -55,6 +55,7 @@ Each step: agree on the artifact, Claude makes it, we talk about it, then agree 
 - `docs/decisions.md`: what we settled and why
 - `docs/architecture.md`: principles and the server diagram
 - `onion-diff.html`: the playable page, with a dummy PR of five commits
+- `onion-diff.checks.mjs`: checks for that page, run with the `pr-browser-check` skill
 - `.scratch/prototype/git-word-diff.html`: git's word diff next to our patches
 - `.scratch/prototype/word-step`: a tested Go version of git plus our word step
 - Penpot file "Flight Path", Page 1: boards D and E (diff panels), F (ALL), G and G2 (nav pane). Boards A and B are the first drawings and are out of date

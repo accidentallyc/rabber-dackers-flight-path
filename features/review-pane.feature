@@ -148,8 +148,13 @@ Feature: Review Pane
         Background:
             Given I have a PR with commits "aaa1", "bbb2", "ccc3", "ddd4" and "eee5"
 
-        Scenario: Opening the review pane
-            When I open the review pane
+        Scenario: The app loads
+            When I open the app
+            Then the review pane is empty
+            And the commit timeline is not visible
+
+        Scenario: A branch loads
+            When the review pane loads a branch
             Then ALL is selected on the timeline
             # commit-ALL and commit-BASE are explained in onion-diff.feature
             And the onion diff goes from commit-BASE to commit-ALL
@@ -159,7 +164,7 @@ Feature: Review Pane
         Scenario: Pressing ALL
             Given I am on commit "ccc3"
             When I press ALL, the (A) circle after the last commit
-            Then I see the same as when I opened the review pane
+            Then I see the same as when the branch loaded
 
         Scenario: The extra panels of ALL are temporary
             Given ALL is selected
@@ -168,7 +173,7 @@ Feature: Review Pane
             Then the diff panel of "goodbye.txt" disappears
 
         Scenario: Going to one commit
-            Given I opened the review pane
+            Given the review pane loaded a branch
             When I press the timeline circle for "ccc3"
             Then only the changes of "ccc3" are animated
             And the text added by "bbb2" is regular text

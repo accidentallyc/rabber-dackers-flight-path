@@ -33,6 +33,13 @@ Feature: Nav Pane
             When I choose "feature/two" in the target branch section
             Then the target branch is "feature/two"
 
+        Scenario: Changing branches loads the review pane
+            When I change to another branch
+            # Kept general on purpose. What loading looks like will change as the app evolves
+            Then the UI shows that it is loading
+            # A grace period, in case I am just looking through the branches
+            And after 2 seconds, the review pane loads the new branch at ALL
+
     Rule: The branch explorer shows every file changed between the two branches
 
         Background:

@@ -10,7 +10,7 @@ what: Papa said they want "a code reviewing tool that makes it easy for me to co
 | M5  | [x] Refine the diff panel in Penpot              | Done, boards D and E |
 | M6  | [ ] HTML page to match boards D and E: panels, pinning, scrolling, selections | Built, waiting for Papa to try it |
 
-Example PR: https://github.com/accidentallyc/allspice-server/pull/35 (private repo, so none of its contents go in this public repo)
+Example PRs: this repo. "We will probably do all PRs here from now on so lets forget about allspice"
 Working branch: `feature/prototype`
 
 ## Goals
@@ -94,6 +94,7 @@ Nav panel (the pink one), from Papa:
 - N2, tree or flat list: "I guess both?" with "2 toggles <sort> and <tree/flat view>" beside Changed files, and the list on "a white bg like the diff panel"
 - Changing branches: "the ui shows loading (comment - be general, this will changing as wwew app evolves)", "a grace perioid of 2 seconds (incase people are just looking through the branches", then "the revieww-pane loads the new branch at ALL"
 - On app load, for the review pane: "there should be nothing, and the commit-timeline is not visible"
+- N4 - Answered. Picking another branch starts the 2 seconds again: "its basically a debounce that feels nicer becauuse the feedback is instant but the heavy operation isnt"
 - N3 - TODO, "Dont need to do now". "sort will just be a regular file sort - by name, by date, by extension etc."
 - Scenarios are in `features/nav-pane.feature`, drawn on board G (tree view) and G2 (flat view)
 - The aim: "I want us to get to the point whwere we can food-dog our own app"
@@ -110,7 +111,7 @@ Nav panel (the pink one), from Papa:
     - Go 1.27: 7 MB, 1.3 s
 - R2 - Answered. "thats why it needs to stream it, we can run git commands in the bg instead of coding ourselves". `git diff -U0` finds the changed lines, and the word step only compares words inside each changed part. Tested: the same patches as before for all 7 scenarios and every commit of the dummy PR, and 10,000 words with 10 changed lines took 16 ms. Git's own `--word-diff` is not enough alone, because it does not say where deleted line breaks were. Joining two lines ("one", "two" into "one two") shows as no change at all. Deleting a line and emptying it print exactly the same thing. See `git-word-diff.html` for both ways side by side. A huge block that is completely rewritten is still heavy, and has a placeholder scenario in `features/onion-diff.feature`.
 - R3 - "Okay ours is a more readable. So lets keep ours. How do we bridge that wwhile still maintaining speed? Is tere a way to initially use git then preprocess?" Yes. Tried in Go: read `git diff -U0` as it streams, and turn each changed part into edits straight away.
-  - The example PR as ALL (52 files): git alone about 65 ms, with our step about 130 to 165 ms. The first file was ready after about 50 ms.
+  - The old example PR as ALL (52 files): git alone about 65 ms, with our step about 130 to 165 ms. The first file was ready after about 50 ms.
   - A commit with over 300,000 changed lines crashed it (out of memory). When a changed part is that big, git can compare the words too, if each word is put on its own line. Then it took 4 s in total and 54 MB, with the first file after 62 ms.
   - All 310 files came out with the right text. Some are split into edits a little differently than on the page: 27 of the 231 that could be compared.
 - E1 - TODO, "Deal with it later". How should a huge rewritten block look? That big commit gave over 160,000 edits, and "I dont want like 10 markers being displayed".
@@ -128,7 +129,7 @@ Nav panel (the pink one), from Papa:
 - D1 - Are the three blue boxes still commit cards with notes on them (board A), or three different panels for one commit (board B)? The captions fit both.
 - D2 - Answered. Additions and subtractions are in `features/review-pane.feature`, and a swap is a delete then an add.
 - D3 - Answered. The pink panel is the nav panel. See "Nav panel" above.
-- D4 - Every commit in the example PR changes one file, so it cannot show many page items in one card.
+- D4 - Dropped with the old example PR.
 - D7 - Answered. "if the previous commit added text, then it should be a reuglar text from the POV of the current commit". So the page only shows past markers for deletions. Pressing one goes back to that commit, which is Claude's extension of "in reverese".
 - D8 - Dropped, because the page moves to a dummy commit. "Lets use a dummy commit instead so we can control"
 - D9 - Answered, then changed: "can we update the datastructure to work as a selection as well?" An edit is now `{ start, end, remove, add }`, so one edit can cover many lines, and changes with only spaces or line breaks between them join into one. The point is fewer markers: "I dont want like 10 markers being displayed". Rules are in `features/onion-diff.feature`.

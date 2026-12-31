@@ -40,6 +40,13 @@ Feature: Nav Pane
             # A grace period, in case I am just looking through the branches
             And after 2 seconds, the review pane loads the new branch at ALL
 
+        Scenario: Changing branches again during the grace period
+            # A debounce. The feedback is instant, but the heavy work waits
+            Given I changed to "feature/one" 1 second ago
+            When I change to "feature/two"
+            Then the 2 seconds start again
+            And only "feature/two" is loaded
+
     Rule: The branch explorer shows every file changed between the two branches
 
         Background:

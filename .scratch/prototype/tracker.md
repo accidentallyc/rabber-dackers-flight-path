@@ -7,7 +7,7 @@ what: Papa said they want "a code reviewing tool that makes it easy for me to co
 | M2  | [x] Onion diff: drawing, data structure, playable page      | Done, "thats so cool"              |
 | M3  | [x] Diff panels, pinning, scrolling, ALL                    | Done, "Beatuiful"                  |
 | M4  | [x] Nav pane: drawing and scenarios                         | Done, boards G and G2              |
-| M5  | [ ] Go server                                               | Handed over         |
+| M5  | [ ] Go server                                               | Handed over in [issue 1](https://github.com/accidentallyc/rabber-dackers-flight-path/issues/1) |
 | M6  | [ ] Nav pane in the playable page                           | Todo                               |
 | M7  | [ ] "food-dog our own app"                                  | Todo                               |
 
@@ -41,6 +41,8 @@ Each step: agree on the artifact, Claude makes it, we talk about it, then agree 
 ## Open Items
 
 - S4 - What should the first version of the server let you do?
+- H1 - If `master` has moved on since the branch started, is `commit-BASE` the latest `master`, or the point where the branch started?
+- H2 - After a pull, some branches exist only as `origin/...`. Which ones should the branch list show?
 - E1 - Todo, "Deal with it later". How should a huge rewritten block look? One test commit gave over 160,000 edits, and "I dont want like 10 markers being displayed".
 - N3 - Todo, "Dont need to do now". "sort will just be a regular file sort - by name, by date, by extension etc."
 - N5 - The target branch is `master` by default, "discuss later"

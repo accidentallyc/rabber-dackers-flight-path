@@ -95,20 +95,24 @@ const reset = panel => {
 const draw = panel => {
   const id = panel.run;
   panel.drawn = true;
-  panel.file.scrollTop = 0;
   if (onion.hasNoText(panel.name)) return panel.file.replaceChildren();
   panel.plays = drawFile(panel.file, onion, panel.name, current, () => id === panel.run, go);
   panel.readyAt = performance.now() + (still.matches ? 0 : 700);
   setTimeout(pump, still.matches ? 0 : 720);
 };
+// The panels on screen are drawn at once. The ones next to it come after that, one in each frame, so nothing stutters.
 const drawNear = () => {
   const s = strip.getBoundingClientRect();
-  const near = shownPanels().filter(({ drawn, node }) => {
-    if (drawn) return false;
+  const isWithin = (node, room) => {
     const p = node.getBoundingClientRect();
-    return p.left < s.right + s.width && p.right > s.left - s.width;
-  });
-  near.forEach(draw);
+    return p.left < s.right + room && p.right > s.left - room;
+  };
+  const near = shownPanels().filter(panel => !panel.drawn && isWithin(panel.node, s.width));
+  if (!near.length) return;
+  const seen = near.filter(panel => isWithin(panel.node, 0)), now = seen.length ? seen : near.slice(0, 1);
+  for (const panel of now) panel.file.scrollTop = 0; // before drawing, because the browser has to lay out the page for it
+  now.forEach(draw);
+  if (near.length > now.length) drawSoon();
 };
 const onNextFrame = work => {
   let planned = false;

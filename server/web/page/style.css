@@ -40,7 +40,7 @@ main{position:relative;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:8p
 #collapse svg,.tool svg{width:18px;height:18px}
 h2{font-size:16px;margin:8px 10px;display:flex;flex-wrap:wrap;gap:0 14px;align-items:baseline}
 h2 small{font-weight:400;font-size:14px}
-.file{background:var(--file);border-radius:14px;overflow:auto;overscroll-behavior:contain;font:14px/22px var(--mono);padding:8px 0;outline:0;overflow-anchor:none}
+.file{contain:strict;background:var(--file);border-radius:14px;overflow:auto;overscroll-behavior:contain;font:14px/22px var(--mono);padding:8px 0;outline:0;overflow-anchor:none}
 .row{position:relative;display:flex;height:22px;width:max-content;min-width:100%;transition:height var(--spatial)}
 .row.marks{height:42px}
 .row.shut{height:0;overflow:hidden}

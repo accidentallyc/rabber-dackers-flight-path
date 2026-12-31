@@ -142,3 +142,4 @@ Nav panel (the pink one), from Papa:
 - `docs/features.md` and `features/review-pane.feature`, started by Papa
 - `features/onion-diff.feature`: the data structure, split out of what is now `features/review-pane.feature`
 - Penpot file "Flight Path", Page 1: boards A and B (D1), board D (diff panel), board E (two diff panels), board F (ALL pressed), boards G and G2 (nav pane). Board C was deleted, as Papa asked
+- `doc/penpot/flight-path.json`: the drawings as JSON, for history. Boards A and B are left out, because they show the private example PR and this repo is public

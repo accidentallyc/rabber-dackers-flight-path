@@ -143,15 +143,17 @@ Feature: Review Pane
             When the patch enters the screen and is played
             Then I see one sideways future-patch marker, above line 2
 
-    Rule: The review pane starts on the whole PR
-
-        Background:
-            Given I have a PR with commits "aaa1", "bbb2", "ccc3", "ddd4" and "eee5"
+    Rule: The review pane is empty until a branch loads
 
         Scenario: The app loads
             When I open the app
             Then the review pane is empty
             And the commit timeline is not visible
+
+    Rule: A branch starts on the whole PR
+
+        Background:
+            Given I have a PR with commits "aaa1", "bbb2", "ccc3", "ddd4" and "eee5"
 
         Scenario: A branch loads
             When the review pane loads a branch

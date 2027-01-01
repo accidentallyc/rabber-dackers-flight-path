@@ -142,6 +142,19 @@ export default {
     await page.waitForTimeout(900);
     equal(await left(), before, 'after opening it again');
   },
+  'refresh loads the same branch again, without the 2 seconds': async ({ open, ok, equal, shot }) => {
+    const page = await open(FAST);
+    await load(page, 'feature/one');
+    await shot(page, 'refresh');
+    await page.evaluate(() => { window.before = onionDiff; });
+    const pressed = Date.now();
+    await page.click('#refresh');
+    await page.waitForFunction(() => onionDiff !== before && onionDiff.complete);
+    ok(Date.now() - pressed < 1500, 'it waited');
+    equal(await page.locator('#branch').evaluate(s => s.selectedOptions[0].text), 'feature/one', 'branch');
+    equal(await page.locator('#timeline button').count(), 7, '5 commits, ALL and refresh');
+    equal(await selected(page), 'ALL', 'selected');
+  },
   'pinned panels stay': async ({ open, equal }) => {
     const page = await open(FAST);
     await load(page, 'feature/one');

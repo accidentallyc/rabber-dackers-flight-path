@@ -46,7 +46,7 @@ Windows: the same, but the last line is `go build -o flight-path.exe .`
 
 3. Open http://localhost:4400 and choose a branch. It loads after 2 seconds.
 
-Press Ctrl+C in the terminal to stop it. Reload the page after you fetch again.
+Press Ctrl+C in the terminal to stop it. After you fetch again, press the refresh button beside ALL.
 
 ## When something is wrong
 

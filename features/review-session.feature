@@ -17,6 +17,16 @@ Feature: Review Session
             When the review pane loads "feature/two"
             Then I am in the review session for "feature/two"
 
+        Scenario: Going back to a branch
+            Given I pinned "hello.txt" in the review session for "feature/one"
+            And I staged the comment "typo" on "hello.txt" there
+            And I swapped to the review session for "feature/two"
+            When the review pane loads "feature/one" again
+            # It reloads the session of that branch, it doesn't start a new one
+            Then I am in the review session for "feature/one"
+            And "hello.txt" is pinned
+            And I see "typo" in the list of staged comments
+
     Rule: A review session holds its own pinned files
 
         Scenario: Pinned files don't follow me to another branch

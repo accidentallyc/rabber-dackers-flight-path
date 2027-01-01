@@ -1,8 +1,8 @@
-import { split } from './bill.js';
+import { split, addTip } from './bill.js';
 import { toCents, format } from './money.js';
 
-const [total, people] = process.argv.slice(2).map(Number);
+const [total, people, tip = 0] = process.argv.slice(2).map(Number);
 
-split(toCents(total), people).forEach((share, i) => {
+split(addTip(toCents(total), tip), people).forEach((share, i) => {
   console.log(`Person ${i + 1} pays ${format(share)}`);
 });

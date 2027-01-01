@@ -25,7 +25,8 @@ const load = () => {
   console.error('Playwright is missing. Install it with: npm i -D playwright && npx playwright install chromium');
   process.exit(2);
 };
-const browser = await load().chromium.launch();
+// Playwright hides scrollbars by default, but people see them and they take up room.
+const browser = await load().chromium.launch({ ignoreDefaultArgs: ['--hide-scrollbars'] });
 if (options.shots) mkdirSync(options.shots, { recursive: true });
 
 const DESKTOP = { width: 1280, height: 800 }, PHONE = { width: 390, height: 720 };

@@ -45,9 +45,10 @@ Each step: agree on the artifact, Claude makes it, we talk about it, then agree 
 - H2 - Open. Papa: "placeholder with behavior b as the placeholder". One row for each branch name, and your own copy comes before the one on `origin`. In code: `BranchesStub`.
 - N6 - Open. Should pressing a file in the changed files do something? No scenario covers it, so nothing happens now.
 - H3 - Open. When master is merged into the branch, that merge plays as one commit, and ALL also shows what came in from master. Is that right?
-- N7 - Open. Panels play one after another, left to right. In a real PR a new file stays blank until the panel before it is done.
+- N7 - Later, [issue 5](https://github.com/accidentallyc/rabber-dackers-flight-path/issues/5). A panel stays blank until the panels before it have played.
 - E1 - Todo, "Deal with it later". How should a huge rewritten block look? One test commit gave over 160,000 edits, and "I dont want like 10 markers being displayed".
-- N3 - Todo, "Dont need to do now". "sort will just be a regular file sort - by name, by date, by extension etc."
+- N3 - Later, [issue 4](https://github.com/accidentallyc/rabber-dackers-flight-path/issues/4). Sorting the changed files.
+- N8 - Later, [issue 3](https://github.com/accidentallyc/rabber-dackers-flight-path/issues/3). Showing images and submodules in a diff panel.
 - N5 - The target branch is `master` by default, "discuss later"
 - D13 - Parked by Papa. How the panels scroll: "i have a special idea for this so pin for later"
 - D18 - Later: "They can change the size of the onion in a future feature."

@@ -46,7 +46,7 @@ h2 small{font-weight:400;font-size:14px}
 .row.shut{height:0;overflow:hidden}
 .row::before{content:"";position:absolute;inset:0 0 auto;height:0;background:var(--band);transition:height var(--spatial)}
 .row.marks::before{height:20px}
-.num{flex:none;width:84px;position:sticky;left:0;z-index:1;border-right:1px solid var(--rule);background:var(--file);color:var(--soft);display:flex;align-items:flex-end}
+.num{flex:none;width:84px;position:sticky;left:0;z-index:2;border-right:1px solid var(--rule);background:var(--file);color:var(--soft);display:flex;align-items:flex-end}
 .row.marks .num{background:linear-gradient(var(--band) 20px,var(--file) 0)}
 .num>b{font-weight:400;width:46px;text-align:right}
 .text{white-space:pre;padding:0 24px 0 10px;align-self:flex-end;height:22px;position:relative}

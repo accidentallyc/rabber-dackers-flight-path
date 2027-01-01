@@ -179,27 +179,32 @@ export const drawFile = (scroller, onion, name, now, alive, go) => {
     const moveTail = () => { if (tail) { while (tail.nextSibling) tailTo.text.append(tail.nextSibling); tail.remove(); tail = null; } };
     const anchor = (dels[0] || adds[0]).box;
     for (const r of closing) r.going = true;
-    plays.push({ anchor, play: async () => {
+    // Each `yield` ends a part of the animation. A pause waits for the end of the part that is playing.
+    plays.push({ anchor, play: async function* () {
       if (dels.length) {
         for (const { box, length } of dels) setWidth(box.firstChild, length);
         await wait(450);
-        if (!alive()) return;
+        yield 'marked red';
         for (const { box } of dels) box.firstChild.style.width = '100%';
         deleted.marker.classList.remove('wait');
         move(deleted.marker, [{ transform: 'scale(0)' }, { transform: 'scale(1)' }], spatialFast);
         tidy(file);
         await wait(300);
+        yield 'marker shown';
         await walk(dels, alive, deleteStep);
         await wait(150);
-        if (!alive()) return;
         for (const { box } of dels) box.remove();
+        yield 'deleted';
       }
       moveTail();
       for (const r of closing) r.classList.add('shut');
       for (const r of opening) r.classList.remove('shut');
       tidy(file);
       if (closing.length) setTimeout(() => closing.forEach(r => r.remove()), still.matches ? 0 : 700);
-      if (opening.length || closing.length) await wait(220);
+      if (opening.length || closing.length) {
+        await wait(220);
+        yield 'lines opened and closed';
+      }
       if (adds.length) await walk(adds, alive, addStep);
       for (const m of waiting) m.classList.remove('wait');
       if (alive()) tidy(file);

@@ -5,6 +5,8 @@ import * as comments from './comments.js';
 
 const PIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16 9V4h1c.55 0 1-.45 1-1s-.45-1-1-1H7c-.55 0-1 .45-1 1s.45 1 1 1h1v5c0 1.66-1.34 3-3 3v2h5.97v7l1 1 1-1v-7H19v-2c-1.66 0-3-1.34-3-3z"/></svg>';
 const REPLAY = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3L19.5 9M19.5 4v5h-5" ${stroke}/></svg>`;
+const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 5.1v13.8a1 1 0 0 0 1.5.9l11-6.9a1 1 0 0 0 0-1.8l-11-6.9A1 1 0 0 0 8 5.1z"/></svg>';
+const PAUSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7.5 5h2A1.5 1.5 0 0 1 11 6.5v11A1.5 1.5 0 0 1 9.5 19h-2A1.5 1.5 0 0 1 6 17.5v-11A1.5 1.5 0 0 1 7.5 5zM14.5 5h2A1.5 1.5 0 0 1 18 6.5v11a1.5 1.5 0 0 1-1.5 1.5h-2a1.5 1.5 0 0 1-1.5-1.5v-11A1.5 1.5 0 0 1 14.5 5z"/></svg>';
 const HIDE = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12s3.3-6 9-6 9 6 9 6-3.3 6-9 6-9-6-9-6ZM14.5 12a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0ZM4 4l16 16" ${stroke.replace('2.6', '2')}/></svg>`;
 const LEAST = 240; // the smallest width of a panel
 
@@ -56,32 +58,28 @@ const isWanted = name => !session.isHidden(name) && (onion.changed(name, current
 const byPlace = (a, b) => session.isPinned(b.name) - session.isPinned(a.name) || a.place - b.place;
 
 const panelOf = name => {
-  const node = el('section', 'panel'), bar = el('div', 'bar'), pin = el('button'), hide = el('button'), replay = el('button');
+  const node = el('section', 'panel'), bar = el('div', 'bar'), pin = el('button'), hide = el('button'), player = el('button');
   const title = el('h2'), note = el('small'), file = el('div', 'file');
-  const panel = { name, place: onion.names.indexOf(name), node, file, note, drawn: false, run: 0, plays: [], readyAt: 0 };
-  pin.type = hide.type = replay.type = 'button';
+  const panel = { name, place: onion.names.indexOf(name), node, file, note, player, drawn: false, run: 0, plays: [], readyAt: Infinity };
+  pin.type = hide.type = player.type = 'button';
   pin.innerHTML = PIN;
   hide.innerHTML = HIDE;
-  replay.innerHTML = REPLAY;
   pin.setAttribute('aria-label', 'Pin ' + name);
   pin.setAttribute('aria-pressed', session.isPinned(name));
   hide.setAttribute('aria-label', 'Hide ' + name);
-  replay.setAttribute('aria-label', 'Replay ' + name);
+  showTool(panel, 'Replay');
   pin.onclick = () => {
     session.togglePin(name);
     pin.setAttribute('aria-pressed', session.isPinned(name));
     move(pin.firstChild, [{ transform: 'translateY(-6px) rotate(-14deg)' }, { transform: 'none' }], spatialFast);
   };
   hide.onclick = () => session.hide(name);
-  replay.onclick = () => {
-    move(replay.firstChild, [{ transform: 'rotate(-180deg)' }, { transform: 'none' }], spatial);
-    reset(panel);
-  };
+  player.onclick = () => tools[panel.tool].press(panel);
   file.tabIndex = 0;
   file.setAttribute('aria-label', 'Diff of ' + name);
   file.addEventListener('scroll', pump);
   title.append(name, note);
-  bar.append(pin, hide, replay);
+  bar.append(pin, hide, player);
   node.append(bar, title, file);
   file.panel = panel;
   comments.attach(panel);
@@ -125,6 +123,11 @@ const reset = panel => {
   panel.run++;
   panel.drawn = false;
   panel.plays = [];
+  panel.readyAt = Infinity;
+  panel.paused = false;
+  panel.goOn = null; // set while a paused panel stands still halfway through an edit
+  panel.busy = false; // true from the start of an edit until its end, also while it is paused
+  panel.skipsQueue = false; // true once you press play or replay: then it doesn't wait for the other panels
   const note = el('small');
   note.textContent = onion.hasNoText(panel.name, current) ? 'no text to show'
     : onion.changed(panel.name, current) ? '' : 'not changed in this commit';
@@ -180,23 +183,58 @@ const onScreen = (panel, { anchor }) => {
   return top >= f.top - 1 && top <= f.bottom - 22;
 };
 // Patches on screen play one after another: left to right, then top to bottom.
-let playing = false;
-async function pump() {
-  if (playing) return;
-  playing = true;
-  for (;;) {
-    let next = null, from = null;
-    for (const panel of shown) {
-      if (!panel.plays.length || panel.readyAt > performance.now() || !mostlyVisible(panel)) continue;
-      next = panel.plays.find(p => onScreen(panel, p));
-      if (next) { from = panel; break; }
+// A panel that you play yourself doesn't wait for the others, and a paused one doesn't hold them up.
+function pump() {
+  let isTaken = shown.some(panel => panel.busy && !panel.paused && !panel.skipsQueue);
+  for (const panel of shown) {
+    if (panel.readyAt > performance.now()) continue;
+    const next = panel.busy ? null : panel.plays.find(p => onScreen(panel, p));
+    if (next && !panel.paused && (panel.skipsQueue || (!isTaken && mostlyVisible(panel)))) {
+      isTaken ||= !panel.skipsQueue;
+      play(panel, next);
     }
-    if (!next) break;
-    from.plays.splice(from.plays.indexOf(next), 1);
-    await next.play();
+    // Patches further down play when you scroll to them, so they don't count as waiting.
+    showTool(panel, panel.busy && !panel.paused ? 'Pause' : panel.busy || next ? 'Play' : 'Replay');
   }
-  playing = false;
 }
+const play = async (panel, patch) => {
+  const id = panel.run;
+  panel.busy = true;
+  panel.plays.splice(panel.plays.indexOf(patch), 1);
+  for await (const part of patch.play()) {
+    if (panel.paused) await new Promise(done => { panel.goOn = done; });
+    if (id !== panel.run) return;
+  }
+  if (id !== panel.run) return;
+  panel.busy = false;
+  pump();
+};
+
+// --- The button that plays, pauses or replays a panel. It shows what pressing it does ---
+const tools = {
+  Play: { icon: PLAY, press: panel => {
+    panel.skipsQueue = true;
+    panel.paused = false;
+    panel.goOn?.();
+    panel.goOn = null;
+    pump();
+  } },
+  Pause: { icon: PAUSE, press: panel => {
+    panel.paused = true;
+    pump();
+  } },
+  Replay: { icon: REPLAY, press: panel => {
+    move(panel.player.firstChild, [{ transform: 'rotate(-180deg)' }, { transform: 'none' }], spatial);
+    reset(panel);
+    panel.skipsQueue = true;
+  } },
+};
+const showTool = (panel, tool) => {
+  if (panel.tool === tool) return;
+  panel.tool = tool;
+  panel.player.innerHTML = tools[tool].icon;
+  panel.player.setAttribute('aria-label', `${tool} ${panel.name}`);
+};
 
 // Dividers trade width between the two panels beside them. Widths are shares of the strip.
 const size = () => {

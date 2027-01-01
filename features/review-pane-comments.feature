@@ -9,6 +9,24 @@ Feature: Review Pane's Onion Diff Feature
             # The box fits the width of the diff panel. Its border can be dragged up, to give the box more space
             Then a pop up box appears where I can write my message
 
+    Rule: You can comment on a line, or a few lines
+
+        Scenario: Commenting on a line
+            Given the diff panel for "hello.txt" has loaded
+            When my cursor hovers over line 2
+            Then a message icon appears beside the line number 2
+            When I click the message icon
+            Then the message box opens right above line 2
+
+        Scenario: Commenting on a few lines
+            Given the diff panel for "hello.txt" has loaded
+            When I select a block of text from line 2 to line 4
+            Then a message icon appears beside the line number 2, the first line of the selection
+            # It shows which lines are included in the comment
+            And a line runs from the message icon down to line 4, with a circle at its end
+
+    Rule: The message box is the same for every comment, however I opened it
+
         @flight-review:off
         Scenario: The message box before a flight-review is started
             Given I have not started a flight-review

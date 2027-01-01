@@ -3,6 +3,7 @@ import { $, move, spatial } from './motion.js';
 import { createOnion } from './onion.js';
 import { events } from './stream.js';
 import * as explorer from './explorer.js';
+import * as general from './general-comment.js';
 import * as pane from './pane.js';
 import { sessionOf } from './session.js';
 import { showFlight } from './staged.js';
@@ -49,7 +50,9 @@ const load = async ({ branch, target }) => {
       if (event.type === 'commits') {
         // The session swaps together with what is on screen. Until then you are still reviewing the branch before it.
         session = sessionOf(branch.ref);
-        pane.open(onion, { branch: branch.ref, target: target.ref, session });
+        const review = { branch: branch.ref, target: target.ref, session };
+        pane.open(onion, review);
+        general.open(review);
         showFlight(session.flight);
         explorer.showFiles(changed, session);
       }

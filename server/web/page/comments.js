@@ -35,7 +35,8 @@ const commentOn = ({ name, commit }, lines, text) => {
     firstLine: lines?.first ?? 0, lastLine: lines?.last ?? 0,
   };
 };
-const submit = async comment => {
+/** Sends one comment to GitHub at once. */
+export const submit = async comment => {
   const response = await fetch('/api/comment', { method: 'POST', body: JSON.stringify(comment) });
   if (!response.ok) throw new Error((await response.text()).trim());
 };
@@ -73,6 +74,7 @@ const openBox = (panel, lines) => {
   const subject = !lines ? panel.name : lines.first === lines.last ? `line ${lines.first} of ${panel.name}` : `lines ${lines.first} to ${lines.last} of ${panel.name}`;
   comment.box = messageBox(subject, {
     flight: review.session.flight,
+    room: () => panel.file.clientHeight,
     onCancel: close,
     onStage: text => { review.session.flight.stage(commentOn(at, lines, text)); close(); },
     onSubmit: async text => {

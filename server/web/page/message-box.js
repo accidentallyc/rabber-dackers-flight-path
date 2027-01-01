@@ -6,16 +6,16 @@ const LEAST = 60; // the smallest height of the field
 
 const buttonOf = (text, cls, onclick) => Object.assign(el('button', cls, text), { type: 'button', onclick });
 
-// Drags the border up to give the box more space.
-const gripOf = field => {
+// Drags the border up to give the box more space, up to `room` high.
+const gripOf = (field, room) => {
   const grip = el('div', 'grip');
   grip.tabIndex = 0;
   grip.setAttribute('role', 'separator');
   grip.setAttribute('aria-orientation', 'horizontal');
   grip.setAttribute('aria-label', 'Resize the message box');
   const grow = by => {
-    const room = grip.closest('.panel').querySelector('.file').clientHeight - (grip.parentNode.offsetHeight - field.offsetHeight);
-    field.style.height = Math.max(LEAST, Math.min(room, field.offsetHeight + by)) + 'px';
+    const most = room() - (grip.parentNode.offsetHeight - field.offsetHeight);
+    field.style.height = Math.max(LEAST, Math.min(most, field.offsetHeight + by)) + 'px';
   };
   let from = 0;
   grip.onpointerdown = e => { grip.setPointerCapture(e.pointerId); from = e.clientY; e.preventDefault(); };
@@ -26,14 +26,14 @@ const gripOf = field => {
 
 /**
  * Makes a message box about `subject`, such as "hello.txt". Its buttons follow `flight`, the flight-review that it can add to.
- * onCancel closes it, onStage(text) holds the comment, and onSubmit(text) sends it and fails when that didn't work.
+ * room() tells how high it can grow. onCancel closes it, onStage(text) holds the comment, and onSubmit(text) sends it and fails when that didn't work.
  */
-export const messageBox = (subject, { flight, onCancel, onStage, onSubmit }) => {
+export const messageBox = (subject, { flight, room, onCancel, onStage, onSubmit }) => {
   const node = el('section', 'comment'), field = el('textarea'), problem = el('p', 'problem'), buttons = el('div', 'buttons');
   node.setAttribute('aria-label', 'Comment on ' + subject);
   field.setAttribute('aria-label', 'Your comment on ' + subject);
   problem.setAttribute('role', 'alert');
-  node.append(gripOf(field), field, problem, buttons);
+  node.append(gripOf(field, room), field, problem, buttons);
 
   // An empty comment can't be sent, so then you get the field back.
   const withText = use => () => field.value.trim() ? use(field.value) : field.focus();

@@ -58,6 +58,45 @@ export default {
     equal(page.posted, [['/api/comment', { branch: 'refs/heads/feature/one', target: 'refs/heads/master', onAll: false, text: 'typo', file: 'hello.txt', commit: await hashOf(page, 1), firstLine: 0, lastLine: 0 }]], 'posted');
     equal(await notes(page), [1047], 'notes of the ding');
   },
+  'a general comment goes to the PR, without a file': async ({ open, ok, equal, shot }) => {
+    const page = await withServer(open);
+    ok(!await page.locator('#general-comment').isVisible(), 'the icon is there before a branch loads');
+    await load(page, 'feature/one');
+    const middle = async what => { const b = await page.locator(what).boundingBox(); return b.y + b.height / 2; };
+    const icon = await page.locator('#general-comment').boundingBox(), strip = await page.locator('#strip').boundingBox();
+    ok(Math.abs(await middle('#general-comment') - await middle('#refresh')) < 2, 'the icon is not in line with the timeline');
+    await press(page, 'Comment on the whole PR');
+    equal(await buttons(page), ['Cancel', 'Start review', 'Submit comment'], 'buttons');
+    const box = await page.locator('.comment').boundingBox();
+    equal([box.width, box.x + box.width], [420, icon.x + icon.width], 'width and right edge of the box');
+    ok(box.y + box.height < icon.y, 'the box covers the icon');
+    await page.keyboard.type('Nice work');
+    await shot(page, 'general-comment');
+    await go(page, 1);
+    await press(page, 'Comment on the whole PR');
+    equal(await page.locator('.comment textarea').inputValue(), 'Nice work', 'text after moving to a commit');
+    await page.locator('.grip').focus();
+    for (let i = 0; i < 40; i++) await page.keyboard.press('ArrowUp');
+    ok((await page.locator('.comment').boundingBox()).y >= strip.y, 'it grew out of the page');
+    await press(page, 'Submit comment');
+    await page.waitForFunction(() => !document.querySelector('.comment'));
+    equal(page.posted, [['/api/comment', { branch: 'refs/heads/feature/one', target: 'refs/heads/master', onPR: true, text: 'Nice work' }]], 'posted');
+    equal(await notes(page), [1047], 'notes of the ding');
+  },
+  'a general comment fits on a phone, and can be held in a flight-review': async ({ open, ok, equal, shot, PHONE }) => {
+    const page = await withServer(open, undefined, { viewport: PHONE });
+    await load(page, 'feature/one');
+    await page.click('#collapse');
+    await press(page, 'Comment on the whole PR');
+    await page.keyboard.type('Nice work');
+    const box = await page.locator('.comment').boundingBox(), main = await page.locator('main').boundingBox();
+    ok(box.x >= main.x && box.x + box.width <= main.x + main.width, 'the box is wider than the page');
+    await shot(page, 'general-comment-phone');
+    await press(page, 'Start review');
+    await page.click('#staged-icon');
+    equal(await page.locator('#staged-list li').evaluateAll(all => all.map(li => [...li.children].map(c => c.textContent))), [['Nice work']], 'staged');
+    equal(page.posted, [], 'posted');
+  },
   'the message box can be dragged up': async ({ open, ok }) => {
     const page = await withServer(open);
     await load(page, 'feature/one');

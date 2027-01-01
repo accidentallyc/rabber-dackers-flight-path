@@ -46,7 +46,7 @@ Each step: agree on the artifact, Claude makes it, we talk about it, then agree 
 - N6 - Open. Should pressing a file in the changed files do something? No scenario covers it, so nothing happens now.
 - H3 - Parked as major, [issue 6](https://github.com/accidentallyc/rabber-dackers-flight-path/issues/6). What a review shows when master was merged into the branch.
 - N7 - Later, [issue 5](https://github.com/accidentallyc/rabber-dackers-flight-path/issues/5). A panel stays blank until the panels before it have played.
-- PF1 - Undefined. A panel that comes back on screen after its content was unloaded: does it play again, or show its edits as played?
+- PF1 - Undefined. A panel that comes back on screen after its content was unloaded: does it play again, or show its edits as played? Stub in `unload` in `pane.js`: it looks the way you left it, as it did before.
 - E1 - Todo, "Deal with it later". How should a huge rewritten block look? One test commit gave over 160,000 edits, and "I dont want like 10 markers being displayed".
 - N3 - Later, [issue 4](https://github.com/accidentallyc/rabber-dackers-flight-path/issues/4). Sorting the changed files.
 - N8 - Later, [issue 3](https://github.com/accidentallyc/rabber-dackers-flight-path/issues/3). Showing images and submodules in a diff panel.

@@ -22,3 +22,5 @@ export const plays = async (page, name, want, ms = 20000) => {
 export const scrollTo = (page, name) => page.locator('.panel', { has: page.locator(`h2:text("${name}")`) }).evaluate(p => p.scrollIntoView());
 export const panelOf = (page, name) => page.locator('.panel', { has: page.locator(`h2:text-is("${name}")`) });
 export const press = (page, name) => page.getByRole('button', { name, exact: true }).click();
+// The text of a file after commit i. It is loaded again just for the check, because the page lets go of it off screen.
+export const textAt = (page, name, i) => page.evaluate(async ([name, i]) => (await onionDiff.load(name, i)).textAt(i), [name, i]);

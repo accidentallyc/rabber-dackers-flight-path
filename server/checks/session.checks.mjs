@@ -1,5 +1,5 @@
 // Checks for review sessions, on the repository from fixture.mjs. Nothing reaches GitHub: the answers of the server are made up here.
-import { choose, go, load, panels, plays, press } from './helpers.mjs';
+import { choose, go, load, panels, plays, press, textAt } from './helpers.mjs';
 
 const FAST = { reducedMotion: 'reduce' };
 // Both of these branches show docs/list.txt at ALL.
@@ -72,7 +72,7 @@ export default {
     const page = await open(FAST);
     await load(page, 'feature/one');
     for (const name of ['docs/list.txt', 'docs/notes.txt', 'goodbye.txt']) await press(page, 'Hide ' + name);
-    ok(await plays(page, 'hello.txt', await page.evaluate(() => onionDiff.textAt('hello.txt', 5)), 5000), 'hello.txt ends on the wrong text');
+    ok(await plays(page, 'hello.txt', await textAt(page, 'hello.txt', 5), 5000), 'hello.txt ends on the wrong text');
   },
   'hidden files stay with their branch': async ({ open, equal }) => {
     const page = await open(FAST);

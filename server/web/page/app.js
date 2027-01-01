@@ -56,7 +56,7 @@ const load = async ({ branch, target }) => {
         showFlight(session.flight);
         explorer.showFiles(changed, session);
       }
-      if (event.type === 'patch' && event.to === 'commit-ALL') {
+      if (event.type === 'change' && event.to === 'commit-ALL') {
         changed.push(event.file);
         explorer.showFiles(changed, session);
         pane.showArrived(event.file);

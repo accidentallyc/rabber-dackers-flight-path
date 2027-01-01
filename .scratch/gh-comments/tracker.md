@@ -52,3 +52,5 @@ Decided (GC4). You can comment on the whole file, and on a line or a few lines i
 ## References
 
 - `features/review-pane-comments.feature`: the behaviour, written with Papa
+- `features/staged-review-pane.feature`: the staged review pane, written with Papa
+- The chime after sending: C5, E5, G5 as sine notes, made in code. Papa: "I like it, uh just remember to use it when i asak you for a handover later"

@@ -1,6 +1,6 @@
 // Flight Path: a local server that plays the commits of a branch as onion diffs.
 //
-//	flight-path [-port 4400] [repo folder]
+//	flight-path [-port 4500] [repo folder]
 package main
 
 import (
@@ -19,10 +19,13 @@ import (
 	"flightpath/web"
 )
 
+// anyOpenPort lets the system pick, so that several repositories can be reviewed at the same time.
+const anyOpenPort = 0
+
 func main() {
-	port := flag.Int("port", 4400, "the port of the page")
+	port := flag.Int("port", anyOpenPort, "the port of the page (default: a random open port)")
 	flag.Usage = func() {
-		fmt.Fprintln(os.Stderr, "usage: flight-path [-port 4400] [repo folder]")
+		fmt.Fprintln(os.Stderr, "usage: flight-path [-port 4500] [repo folder]")
 		flag.PrintDefaults()
 	}
 	flag.Parse()
@@ -47,7 +50,8 @@ func serve(folder string, port int) error {
 	if err != nil {
 		return err
 	}
-	fmt.Printf("Reviewing %s\nOpen http://%s\nPress Ctrl+C to stop\n", repo.Folder, listener.Addr())
+	openPort := listener.Addr().(*net.TCPAddr).Port
+	fmt.Printf("Reviewing %s\nOpen http://localhost:%d\nPress Ctrl+C to stop\n", repo.Folder, openPort)
 	server := http.Server{Handler: web.Handler(repo, github.Client{API: github.Gh{Folder: repo.Folder}}), ReadHeaderTimeout: 10 * time.Second}
 	return server.Serve(listener)
 }

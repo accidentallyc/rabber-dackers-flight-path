@@ -46,7 +46,9 @@ Windows: the same, but the last line is `go build -o flight-path.exe .`
    | `./flight-path` | `.\flight-path.exe` |
    | `./flight-path <repo folder>` | `.\flight-path.exe <repo folder>` |
 
-3. Open http://localhost:4400 and choose a branch. It loads after 2 seconds.
+3. Open the address that it prints, such as `http://localhost:53817`, and choose a branch. It loads after 2 seconds.
+
+   The port is a random open one, so you can review several repositories at once: start one server for each, in its own terminal. For the same address every time, choose the port with `./flight-path -port 4500 <repo folder>`.
 
 4. To comment, press the message icon of a file, or the one beside a line number. The branch needs an open PR on GitHub.
 
@@ -56,7 +58,7 @@ Press Ctrl+C in the terminal to stop it. After you fetch again, press the refres
 
 ## When something is wrong
 
-- **`address already in use`**: it is already running, or something else uses port 4400. Choose another port with `./flight-path -port 4500`. Options come before the folder.
+- **`address already in use`**: something else uses the port that you gave with `-port`. Choose another one, or leave `-port` out. Options come before the folder.
 - **`not a git repository`**: give it the folder of a repository.
 - **A branch shows old commits**: the list shows your own copy of a branch before the one on GitHub. Update yours with `git pull` on that branch. This list is a placeholder (H2).
 

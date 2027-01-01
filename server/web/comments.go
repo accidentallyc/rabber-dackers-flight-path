@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/http"
 	"strings"
 
@@ -97,21 +96,25 @@ func flush(w http.ResponseWriter, r *http.Request, repo git.Repo, hub github.Cli
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	ready := make([]github.Comment, len(all))
-	for i, c := range all {
-		var err error
-		if ready[i], err = check(r.Context(), repo, c); err != nil {
-			http.Error(w, fmt.Sprintf("%s: %v", c.File, err), http.StatusBadRequest)
-			return
-		}
-	}
 	send := lines(w)
-	hub.Flush(context.WithoutCancel(r.Context()), ready, func(index int, problem error) {
+	report := func(index int, problem error) {
 		if problem != nil {
 			send(refused{"refused", index, problem.Error()})
 		} else {
 			send(sent{"sent", index})
 		}
-	})
+	}
+	// One that can't be sent, such as on a branch that is gone by now, doesn't stop the others.
+	var ready []github.Comment
+	var places []int // where each of them is in all
+	for i, c := range all {
+		comment, err := check(r.Context(), repo, c)
+		if err != nil {
+			report(i, err)
+			continue
+		}
+		ready, places = append(ready, comment), append(places, i)
+	}
+	hub.Flush(context.WithoutCancel(r.Context()), ready, func(index int, problem error) { report(places[index], problem) })
 	send(flushed{"done"})
 }

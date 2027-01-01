@@ -57,7 +57,7 @@ func TestOnlyThePageCanComment(t *testing.T) {
 		{"http://localhost:4400", "/api/comment", strings.Replace(good, "typo", " ", 1), http.StatusBadRequest, 0},
 		{"http://localhost:4400", "/api/comment", strings.Replace(good, head, "--help", 1), http.StatusBadRequest, 0},
 		{"http://localhost:4400", "/api/comment", strings.Replace(good, "heads/master", "heads/nope", 1), http.StatusBadRequest, 0},
-		{"http://localhost:4400", "/api/flight-review", "[" + good + "," + strings.Replace(good, head, "0000000", 1) + "]", http.StatusBadRequest, 0},
+		{"http://localhost:4400", "/api/flight-review", "[" + strings.Replace(good, head, "0000000", 1) + "," + good + "]", http.StatusOK, 1},
 	} {
 		api := &fakeAPI{}
 		r := httptest.NewRequest("POST", "http://localhost:4400"+c.path, strings.NewReader(c.body))
@@ -69,5 +69,21 @@ func TestOnlyThePageCanComment(t *testing.T) {
 		if w.Code != c.status || api.posted != c.posted {
 			t.Errorf("%s from %q with %s gave %d and posted %d, want %d and %d: %s", c.path, c.origin, c.body, w.Code, api.posted, c.status, c.posted, w.Body)
 		}
+	}
+}
+
+func TestOneBadStagedCommentDoesNotStopTheRest(t *testing.T) {
+	repo, head := testRepo(t)
+	good := `{"branch":"refs/heads/master","target":"refs/heads/master","commit":"` + head + `","file":"a","text":"typo"}`
+	r := httptest.NewRequest("POST", "http://localhost:4400/api/flight-review", strings.NewReader("["+strings.Replace(good, "heads/master", "heads/gone", 1)+","+good+"]"))
+	r.Header.Set("Origin", "http://localhost:4400")
+	w := httptest.NewRecorder()
+	Handler(repo, github.Client{API: &fakeAPI{}}).ServeHTTP(w, r)
+	want := `{"type":"refused","index":0,"message":"no such branch"}
+{"type":"sent","index":1}
+{"type":"done"}
+`
+	if w.Body.String() != want {
+		t.Errorf("got\n%s\nwant\n%s", w.Body, want)
 	}
 }

@@ -59,6 +59,14 @@ git('checkout', '-qb', 'feature/hide', 'master');
 commit('Make a file binary', { 'hello.txt': 'bye\0\n' });
 commit('Make it text again', { 'hello.txt': 'hidden once\n' });
 commit('Change it', { 'hello.txt': 'hidden twice\n' });
+git('checkout', '-qb', 'feature/line-break', 'master');
+// Windows can't have such a file name, so git writes it without making the file.
+const blob = execFileSync('git', ['-C', folder, 'hash-object', '-w', '--stdin'], { input: 'odd name\n' }).toString().trim();
+writeFileSync(join(folder, 'z.txt'), 'the next file\n');
+git('add', 'z.txt');
+git('update-index', '--add', '--cacheinfo', `100644,${blob},two\nlines.txt`);
+git('commit', '-qm', 'Add a file name with a line break');
+
 
 git('checkout', '-q', 'master');
 git('branch', 'feature/empty');

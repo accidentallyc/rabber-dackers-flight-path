@@ -150,6 +150,18 @@ func TestAFileThatEndsBinary(t *testing.T) {
 		"patch commit-BASE..a=2 a 1>2", "patch a=2..a=0 a no text", "done")
 }
 
+func TestALineBreakInAFileName(t *testing.T) {
+	t.Parallel()
+	r := repo(t, "write old\nname=1", "branch feature", "write old\nname=2", "write new\nna\nme=3", "write z=4")
+	check(t, r,
+		"commit old name=2", "commit new na me=3", "commit z=4",
+		"text new\nna\nme=", "patch commit-BASE..commit-ALL new\nna\nme >3",
+		"text old\nname=1", "patch commit-BASE..commit-ALL old\nname 1>2",
+		"text z=", "patch commit-BASE..commit-ALL z >4",
+		"patch commit-BASE..old name=2 old\nname 1>2", "patch old name=2..new na me=3 new\nna\nme >3",
+		"patch new na me=3..z=4 z >4", "done")
+}
+
 // The branch is checked out here, because git reads .gitattributes from the files that are checked out.
 func TestGitattributesCanNotHideAFile(t *testing.T) {
 	t.Parallel()

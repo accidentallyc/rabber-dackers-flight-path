@@ -29,7 +29,7 @@ export default {
     equal(await page.locator('.panel').count(), 0, 'panels');
     ok(!await page.locator('#timeline').isVisible(), 'the timeline is visible');
     equal(await page.locator('#target').evaluate(s => s.selectedOptions[0].text), 'master', 'target');
-    equal(await page.locator('#branch option:not([hidden])').allTextContents(), ['feature/empty', 'feature/hide', 'feature/one', 'feature/two', 'master'], 'branches');
+    equal(await page.locator('#branch option:not([hidden])').allTextContents(), ['feature/empty', 'feature/hide', 'feature/line-break', 'feature/one', 'feature/two', 'master'], 'branches');
   },
   'a branch loads after 2 seconds, at ALL': async ({ open, ok, equal, shot }) => {
     const page = await open();
@@ -92,6 +92,13 @@ export default {
     ok(await plays(page, 'hello.txt', 'hidden twice\n', 5000), 'ALL, after coming back');
     await go(page, 3);
     ok(await plays(page, 'hello.txt', 'hidden twice\n', 5000), 'the commit after it became text again');
+  },
+  'a line break in a file name does not stop the review': async ({ open, ok, shot }) => {
+    const page = await open(FAST);
+    await load(page, 'feature/line-break');
+    ok(await plays(page, 'two\nlines.txt', 'odd name\n', 5000), 'the odd file');
+    ok(await plays(page, 'z.txt', 'the next file\n', 5000), 'the file after it');
+    await shot(page, 'line-break');
   },
   'the changed files, as a tree and flat, stay for every commit': async ({ open, equal }) => {
     const page = await open(FAST);

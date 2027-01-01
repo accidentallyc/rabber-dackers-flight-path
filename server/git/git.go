@@ -209,7 +209,7 @@ type Texts struct {
 
 // Texts starts reading files. Close it when done.
 func (r Repo) Texts(ctx context.Context) (*Texts, error) {
-	cmd, _ := r.command(ctx, "cat-file", "--batch")
+	cmd, _ := r.command(ctx, "cat-file", "--batch", "-z")
 	in, err := cmd.StdinPipe()
 	if err != nil {
 		return nil, err
@@ -227,17 +227,23 @@ const binaryCheck = 8000
 // At gives the text of a file at a commit. It is empty when the commit doesn't have the file.
 // isText is false for a binary file or a submodule.
 func (t *Texts) At(commit, name string) (text string, isText bool, err error) {
-	if strings.Contains(name, "\n") {
-		return "", false, fmt.Errorf("can't read %q, because its name has a line break", name)
-	}
-	if _, err := fmt.Fprintf(t.in, "%s:%s\n", commit, name); err != nil {
+	asked := commit + ":" + name
+	if _, err := io.WriteString(t.in, asked+"\x00"); err != nil { // a zero byte, because a name can have a line break in it
 		return "", false, err
 	}
 	head, err := t.out.ReadString('\n') // "<hash> blob <size>", "<name> missing", or "<hash> submodule"
 	if err != nil {
 		return "", false, err
 	}
-	if strings.HasSuffix(head, " missing\n") {
+	// Git repeats what was asked when it is missing, so then the answer has the line breaks of the name in it.
+	for head != asked && strings.HasPrefix(asked, head) {
+		more, err := t.out.ReadString('\n')
+		if err != nil {
+			return "", false, err
+		}
+		head += more
+	}
+	if head == asked+" missing\n" {
 		return "", true, nil
 	}
 	if strings.HasSuffix(head, " submodule\n") {

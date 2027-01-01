@@ -44,7 +44,7 @@ Each step: agree on the artifact, Claude makes it, we talk about it, then agree 
 - H1 - Settled. `commit-BASE` is where the branch started: "is wwhat i imagined".
 - H2 - Open. Papa: "placeholder with behavior b as the placeholder". One row for each branch name, and your own copy comes before the one on `origin`. In code: `BranchesStub`.
 - N6 - Open. Should pressing a file in the changed files do something? No scenario covers it, so nothing happens now.
-- H3 - Open. When master is merged into the branch, that merge plays as one commit, and ALL also shows what came in from master. Is that right?
+- H3 - Parked as major, [issue 6](https://github.com/accidentallyc/rabber-dackers-flight-path/issues/6). What a review shows when master was merged into the branch.
 - N7 - Later, [issue 5](https://github.com/accidentallyc/rabber-dackers-flight-path/issues/5). A panel stays blank until the panels before it have played.
 - E1 - Todo, "Deal with it later". How should a huge rewritten block look? One test commit gave over 160,000 edits, and "I dont want like 10 markers being displayed".
 - N3 - Later, [issue 4](https://github.com/accidentallyc/rabber-dackers-flight-path/issues/4). Sorting the changed files.

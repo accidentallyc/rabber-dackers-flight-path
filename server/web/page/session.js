@@ -3,7 +3,14 @@ import { createFlightReview } from './flight-review.js';
 
 const sessions = new Map();
 
-const createSession = () => ({ flight: createFlightReview() });
+const createSession = () => {
+  const pinned = new Set();
+  return {
+    flight: createFlightReview(),
+    isPinned: file => pinned.has(file),
+    togglePin: file => { if (!pinned.delete(file)) pinned.add(file); },
+  };
+};
 
 /** The review session of a branch. It starts the first time that the branch loads, whatever its target is. */
 export const sessionOf = branch => {

@@ -1,5 +1,5 @@
 // Checks for review sessions, on the repository from fixture.mjs. Nothing reaches GitHub: the answers of the server are made up here.
-import { choose, load, press } from './helpers.mjs';
+import { choose, go, load, panels, press } from './helpers.mjs';
 
 const FAST = { reducedMotion: 'reduce' };
 // Both of these branches show docs/list.txt at ALL.
@@ -16,7 +16,50 @@ const stage = async (page, name, text, button) => {
 const staged = page => page.locator('#staged-list li').evaluateAll(all => all.map(li => [...li.children].map(c => c.textContent)));
 const buttons = page => page.locator('.comment .buttons button').allTextContents();
 
+const pin = (page, name) => page.getByRole('button', { name: 'Pin ' + name, exact: true }).click();
+const pinned = page => page.locator('.panel', { has: page.locator('[aria-label^="Pin "][aria-pressed=true]') }).locator('h2').evaluateAll(all => all.map(h => h.firstChild.data));
+// Every panel has one divider between it and the next one.
+const strip = page => page.locator('#strip > *').evaluateAll(all => all.map(n => n.className === 'divider' ? '|' : n.querySelector('h2').firstChild.data).join(' '));
+
 export default {
+  'pinned files stay with their branch': async ({ open, equal }) => {
+    const page = await open(FAST);
+    await load(page, 'feature/one');
+    await pin(page, 'docs/list.txt');
+    await pin(page, 'hello.txt');
+    await swap(page, 'feature/two');
+    equal(await pinned(page), [], 'pinned on feature/two');
+    await swap(page, 'feature/one');
+    equal(await pinned(page), ['docs/list.txt', 'hello.txt'], 'pinned after going back');
+    equal(await strip(page), 'docs/list.txt | hello.txt | docs/notes.txt | goodbye.txt', 'panels after going back');
+    await go(page, 2);
+    equal(await panels(page), ['docs/list.txt', 'hello.txt', 'goodbye.txt'], 'panels of commit 2');
+  },
+  'pinned panels are on the left on every commit': async ({ open, equal, shot }) => {
+    const page = await open(FAST);
+    await load(page, 'feature/one');
+    await go(page, 1);
+    await pin(page, 'hello.txt');
+    await go(page, 2);
+    equal(await strip(page), 'hello.txt | goodbye.txt', 'panels of commit 2');
+    await go(page, 6);
+    equal(await strip(page), 'hello.txt | docs/list.txt | docs/notes.txt | goodbye.txt', 'panels of ALL');
+    await shot(page, 'pinned-on-the-left');
+    await pin(page, 'hello.txt');
+    await go(page, 2);
+    equal(await strip(page), 'goodbye.txt | hello.txt', 'panels of commit 2, after unpinning');
+  },
+  'a pinned file that the whole PR did not change comes back too': async ({ open, equal }) => {
+    const page = await open(FAST);
+    await load(page, 'feature/two');
+    await go(page, 3);
+    await pin(page, 'brief.txt');
+    await page.evaluate(() => { window.before = onionDiff; });
+    await page.click('#refresh');
+    await page.waitForFunction(() => onionDiff !== before && onionDiff.complete);
+    await page.waitForFunction(() => document.querySelector('.panel h2').firstChild.data === 'brief.txt');
+    equal(await strip(page), 'brief.txt | a b.txt | docs/list.txt | empty.txt | new.txt | picture.png', 'panels of ALL');
+  },
   'a flight-review stays with its branch': async ({ open, equal }) => {
     const page = await open(FAST);
     await load(page, 'feature/one');

@@ -9,16 +9,19 @@ const LEAST = 240; // the smallest width of a panel
 
 const strip = $('strip'), timeline = $('timeline');
 const panels = new Map(), widths = new Map();
-let onion = null, current = 0, wanted = 0, dots = [];
+let shown = []; // the panels, from left to right
+let onion = null, session = null, current = 0, wanted = 0, dots = [];
 
 // --- What the app does with the pane ---
 
 /** Starts on a new PR, at ALL. The panels appear while the patches arrive. `review` is its { branch, target, session }, with the refs of both branches. */
 export const open = (next, review) => {
   onion = next;
+  session = review.session;
   comments.open({ onion, ...review });
   panels.forEach(panel => panel.run++); // stops what is still playing
   panels.clear();
+  shown = [];
   widths.clear();
   strip.replaceChildren();
   strip.scrollLeft = 0;
@@ -35,27 +38,34 @@ export const showArrived = name => {
 };
 
 /** Every patch has arrived, so every commit can play now. */
-export const allArrived = () => { if (wanted !== current) go(wanted); };
+export const allArrived = () => {
+  if (wanted !== current) return go(wanted);
+  // The pinned files that the whole PR didn't change, such as one that a commit adds and a later one deletes.
+  onion.names.filter(name => isWanted(name) && !panels.has(name)).forEach(addPanel);
+};
 
 /** True while a commit is chosen that can't play yet, because its patches are still on their way. */
 export const isWaiting = () => !!onion && wanted !== current;
 
 // --- Diff panels: one for each file the commit changed, plus the pinned ones ---
-const shownPanels = () => onion ? onion.names.filter(name => panels.has(name)).map(name => panels.get(name)) : [];
+const isWanted = name => onion.changed(name, current) || session.isPinned(name);
+// Pinned panels are on the left. Next to that, the order is the one in which the server sends the files.
+// Pinning a panel doesn't move it at once: it goes to the left when you move to a commit.
+const byPlace = (a, b) => session.isPinned(b.name) - session.isPinned(a.name) || a.place - b.place;
 
 const panelOf = name => {
   const node = el('section', 'panel'), bar = el('div', 'bar'), pin = el('button'), replay = el('button');
   const title = el('h2'), note = el('small'), file = el('div', 'file');
-  const panel = { name, node, file, note, pinned: false, drawn: false, run: 0, plays: [], readyAt: 0 };
+  const panel = { name, place: onion.names.indexOf(name), node, file, note, drawn: false, run: 0, plays: [], readyAt: 0 };
   pin.type = replay.type = 'button';
   pin.innerHTML = PIN;
   replay.innerHTML = REPLAY;
   pin.setAttribute('aria-label', 'Pin ' + name);
-  pin.setAttribute('aria-pressed', 'false');
+  pin.setAttribute('aria-pressed', session.isPinned(name));
   replay.setAttribute('aria-label', 'Replay ' + name);
   pin.onclick = () => {
-    panel.pinned = !panel.pinned;
-    pin.setAttribute('aria-pressed', panel.pinned);
+    session.togglePin(name);
+    pin.setAttribute('aria-pressed', session.isPinned(name));
     move(pin.firstChild, [{ transform: 'translateY(-6px) rotate(-14deg)' }, { transform: 'none' }], spatialFast);
   };
   replay.onclick = () => {
@@ -74,10 +84,14 @@ const panelOf = name => {
 };
 
 const addPanel = name => {
-  const panel = panelOf(name), last = shownPanels().at(-1);
+  const panel = panelOf(name), after = shown.findIndex(other => byPlace(panel, other) < 0), at = after < 0 ? shown.length : after;
+  const left = shown[at - 1], right = shown[at];
   panels.set(name, panel);
-  if (last) strip.append(dividerOf(last, panel));
-  strip.append(panel.node);
+  shown.splice(at, 0, panel);
+  // Only what is next to it changes, so the other panels keep their place, their focus and what they are playing.
+  if (left && right) right.node.previousSibling.remove();
+  const nodes = [...left ? [dividerOf(left, panel)] : [], panel.node, ...right ? [dividerOf(panel, right)] : []];
+  if (right) right.node.before(...nodes); else strip.append(...nodes);
   move(panel.node, [{ transform: 'translateX(60px)' }, { transform: 'none' }], spatial);
   reset(panel);
   sizeSoon();
@@ -113,7 +127,7 @@ const drawNear = () => {
     const p = node.getBoundingClientRect();
     return p.left < s.right + room && p.right > s.left - room;
   };
-  const near = shownPanels().filter(panel => !panel.drawn && isWithin(panel.node, s.width));
+  const near = shown.filter(panel => !panel.drawn && isWithin(panel.node, s.width));
   if (!near.length) return;
   const seen = near.filter(panel => isWithin(panel.node, 0)), now = seen.length ? seen : near.slice(0, 1);
   for (const panel of now) panel.file.scrollTop = 0; // before drawing, because the browser has to lay out the page for it
@@ -149,7 +163,7 @@ async function pump() {
   playing = true;
   for (;;) {
     let next = null, from = null;
-    for (const panel of shownPanels()) {
+    for (const panel of shown) {
       if (!panel.plays.length || panel.readyAt > performance.now() || !mostlyVisible(panel)) continue;
       next = panel.plays.find(p => onScreen(panel, p));
       if (next) { from = panel; break; }
@@ -163,7 +177,6 @@ async function pump() {
 
 // Dividers trade width between the two panels beside them. Widths are shares of the strip.
 const size = () => {
-  const shown = shownPanels();
   for (const { name, node } of shown) node.style.width = shown.length === 1 ? '100%'
     : `max(${LEAST}px, calc(${(widths.get(name) || 0.5) * 100}% - 12px))`;
 };
@@ -238,11 +251,11 @@ function go(commit) {
   current = commit;
   const added = [];
   for (const name of onion.names) {
-    const changed = onion.changed(name, commit), panel = panels.get(name);
-    if (changed && !panel) { panels.set(name, panelOf(name)); added.push(name); }
-    if (!changed && panel && !panel.pinned) { panel.run++; panels.delete(name); }
+    const panel = panels.get(name);
+    if (isWanted(name) && !panel) { panels.set(name, panelOf(name)); added.push(name); }
+    if (!isWanted(name) && panel) { panel.run++; panels.delete(name); }
   }
-  const shown = shownPanels();
+  shown = [...panels.values()].sort(byPlace);
   strip.replaceChildren(...shown.flatMap((panel, i) => i ? [dividerOf(shown[i - 1], panel), panel.node] : [panel.node]));
   strip.scrollLeft = 0;
   size();

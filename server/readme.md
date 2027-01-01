@@ -84,6 +84,7 @@ node server/checks/fixture.mjs /tmp/fixture
 server/flight-path -port 4402 /tmp/fixture
 node .agents/skills/pr-browser-check/bin/check.mjs http://localhost:4402 --checks server/checks/page.checks.mjs
 node .agents/skills/pr-browser-check/bin/check.mjs http://localhost:4402 --checks server/checks/comments.checks.mjs
+node .agents/skills/pr-browser-check/bin/check.mjs http://localhost:4402 --checks server/checks/session.checks.mjs
 ```
 
-Run the last two lines in a second terminal. They post nothing to GitHub.
+Run the last three lines in a second terminal. They post nothing to GitHub.

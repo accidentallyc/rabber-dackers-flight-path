@@ -1,10 +1,12 @@
 // The review sessions: what you are doing on each branch. They only live as long as the page is open.
+import { createFlightReview } from './flight-review.js';
 
 const sessions = new Map();
 
-const createSession = () => ({ /* the flight-review, the pinned files, and the hidden files */ });
+const createSession = () => ({ flight: createFlightReview() });
 
 /** The review session of a branch. It starts the first time that the branch loads, whatever its target is. */
 export const sessionOf = branch => {
-  /* give back the session that this branch has, or start one */
+  if (!sessions.has(branch)) sessions.set(branch, createSession());
+  return sessions.get(branch);
 };

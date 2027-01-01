@@ -20,3 +20,5 @@ export const plays = async (page, name, want, ms = 20000) => {
   return false;
 };
 export const scrollTo = (page, name) => page.locator('.panel', { has: page.locator(`h2:text("${name}")`) }).evaluate(p => p.scrollIntoView());
+export const panelOf = (page, name) => page.locator('.panel', { has: page.locator(`h2:text-is("${name}")`) });
+export const press = (page, name) => page.getByRole('button', { name, exact: true }).click();

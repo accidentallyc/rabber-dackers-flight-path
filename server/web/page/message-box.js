@@ -1,11 +1,8 @@
 // The message box. It is the same for every comment, however it was opened.
 import { el, move, spatial } from './motion.js';
-import { flight, isStarted, start } from './flight-review.js';
 import { allowSound } from './sound.js';
 
 const LEAST = 60; // the smallest height of the field
-const open = new Set();
-flight.addEventListener('change', () => open.forEach(box => box.showButtons()));
 
 const buttonOf = (text, cls, onclick) => Object.assign(el('button', cls, text), { type: 'button', onclick });
 
@@ -28,10 +25,10 @@ const gripOf = field => {
 };
 
 /**
- * Makes a message box about `subject`, such as "hello.txt".
+ * Makes a message box about `subject`, such as "hello.txt". Its buttons follow `flight`, the flight-review that it can add to.
  * onCancel closes it, onStage(text) holds the comment, and onSubmit(text) sends it and fails when that didn't work.
  */
-export const messageBox = (subject, { onCancel, onStage, onSubmit }) => {
+export const messageBox = (subject, { flight, onCancel, onStage, onSubmit }) => {
   const node = el('section', 'comment'), field = el('textarea'), problem = el('p', 'problem'), buttons = el('div', 'buttons');
   node.setAttribute('aria-label', 'Comment on ' + subject);
   field.setAttribute('aria-label', 'Your comment on ' + subject);
@@ -60,24 +57,26 @@ export const messageBox = (subject, { onCancel, onStage, onSubmit }) => {
     node,
     focus: () => field.focus(),
     showButtons: () => {
-      buttons.replaceChildren(buttonOf('Cancel', '', onCancel), ...isStarted()
+      buttons.replaceChildren(buttonOf('Cancel', '', onCancel), ...flight.isStarted()
         ? [buttonOf('Add comment', 'main', withText(onStage))]
         // What you wrote becomes the first staged comment.
-        : [buttonOf('Start review', '', () => { start(); if (field.value.trim()) onStage(field.value); }),
+        : [buttonOf('Start review', '', () => { flight.start(); if (field.value.trim()) onStage(field.value); }),
           buttonOf('Submit comment', 'main', withText(submit))]);
       setBusy(busy);
     },
+    /** Stops following the flight-review. */
+    detach: () => flight.removeEventListener('change', box.showButtons),
     /** The comment is on GitHub: the box stays, but there is nothing left to do with it. */
-    finish: () => { open.delete(box); buttons.remove(); field.readOnly = true; },
+    finish: () => { box.detach(); buttons.remove(); field.readOnly = true; },
     appear: () => move(node, [{ height: 0, overflow: 'clip' }, { height: node.offsetHeight + 'px', overflow: 'clip' }], spatial),
     close: () => {
-      open.delete(box);
+      box.detach();
       node.inert = true;
       const closing = move(node, [{ height: node.offsetHeight + 'px', overflow: 'clip' }, { height: 0, overflow: 'clip' }], spatial);
       if (closing === true) node.remove(); else closing.onfinish = closing.oncancel = () => node.remove();
     },
   };
-  open.add(box);
+  flight.addEventListener('change', box.showButtons);
   box.showButtons();
   return box;
 };

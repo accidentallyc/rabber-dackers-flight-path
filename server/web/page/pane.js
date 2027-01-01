@@ -13,10 +13,10 @@ let onion = null, current = 0, wanted = 0, dots = [];
 
 // --- What the app does with the pane ---
 
-/** Starts on a new PR, at ALL. The panels appear while the patches arrive. `refs` are its branch and target. */
-export const open = (next, refs) => {
+/** Starts on a new PR, at ALL. The panels appear while the patches arrive. `review` is its { branch, target, session }, with the refs of both branches. */
+export const open = (next, review) => {
   onion = next;
-  comments.open({ onion, ...refs });
+  comments.open({ onion, ...review });
   panels.forEach(panel => panel.run++); // stops what is still playing
   panels.clear();
   widths.clear();

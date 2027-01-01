@@ -85,7 +85,7 @@ const reset = panel => {
   panel.drawn = false;
   panel.plays = [];
   const note = el('small');
-  note.textContent = onion.hasNoText(panel.name) ? 'no text to show'
+  note.textContent = onion.hasNoText(panel.name, current) ? 'no text to show'
     : onion.changed(panel.name, current) ? '' : 'not changed in this commit';
   panel.note.replaceWith(note);
   panel.note = note;
@@ -95,7 +95,7 @@ const reset = panel => {
 const draw = panel => {
   const id = panel.run;
   panel.drawn = true;
-  if (onion.hasNoText(panel.name)) return panel.file.replaceChildren();
+  if (onion.hasNoText(panel.name, current)) return panel.file.replaceChildren();
   panel.plays = drawFile(panel.file, onion, panel.name, current, () => id === panel.run, go);
   panel.readyAt = performance.now() + (still.matches ? 0 : 700);
   setTimeout(pump, still.matches ? 0 : 720);

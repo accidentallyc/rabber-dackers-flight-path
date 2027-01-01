@@ -29,7 +29,7 @@ export default {
     equal(await page.locator('.panel').count(), 0, 'panels');
     ok(!await page.locator('#timeline').isVisible(), 'the timeline is visible');
     equal(await page.locator('#target').evaluate(s => s.selectedOptions[0].text), 'master', 'target');
-    equal(await page.locator('#branch option:not([hidden])').allTextContents(), ['feature/empty', 'feature/one', 'feature/two', 'master'], 'branches');
+    equal(await page.locator('#branch option:not([hidden])').allTextContents(), ['feature/empty', 'feature/hide', 'feature/one', 'feature/two', 'master'], 'branches');
   },
   'a branch loads after 2 seconds, at ALL': async ({ open, ok, equal, shot }) => {
     const page = await open();
@@ -81,6 +81,17 @@ export default {
     ok((await page.locator('.panel h2').first().textContent()).includes('no text to show'), 'the picture has no note');
     ok(await plays(page, 'brief.txt', 'only here for a moment\n', 5000), 'a file that goes away again');
     await shot(page, 'commit-with-picture');
+  },
+  'a file that is binary for one commit still shows in ALL': async ({ open, ok }) => {
+    const page = await open(FAST);
+    await load(page, 'feature/hide');
+    ok(await plays(page, 'hello.txt', 'hidden twice\n', 5000), 'ALL, when it opens');
+    await go(page, 1);
+    ok((await page.locator('.panel h2').textContent()).includes('no text to show'), 'the binary commit has no note');
+    await go(page, 4);
+    ok(await plays(page, 'hello.txt', 'hidden twice\n', 5000), 'ALL, after coming back');
+    await go(page, 3);
+    ok(await plays(page, 'hello.txt', 'hidden twice\n', 5000), 'the commit after it became text again');
   },
   'the changed files, as a tree and flat, stay for every commit': async ({ open, equal }) => {
     const page = await open(FAST);

@@ -6,7 +6,7 @@ const wholeLines = e => e.start.col === 1 && (!e.remove || e.remove.endsWith('\n
 
 export const createOnion = () => {
   // history[0] is commit-BASE, and commit-ALL comes after the last commit.
-  const history = [{ hash: 'commit-BASE' }], names = [], noText = new Set();
+  const history = [{ hash: 'commit-BASE' }], names = [];
   const base = new Map(), patches = [new Map()], indexOf = new Map();
   let ALL = 1, complete = false;
 
@@ -22,10 +22,9 @@ export const createOnion = () => {
       patches.push(new Map());
     } else if (event.type === 'text') {
       names.push(event.file);
-      base.set(event.file, event.text);
+      base.set(event.file, event);
     } else if (event.type === 'patch') {
       patches[indexOf.get(event.to)].set(event.file, event);
-      if (event.noText) noText.add(event.file);
     } else if (event.type === 'done') complete = true;
   };
 
@@ -41,10 +40,23 @@ export const createOnion = () => {
 
   // The text of a file after commit i. The server only sends the text at commit-BASE, and the patches give the rest.
   const textAt = (name, i) => {
+    i = lastChange(name, i);
+    return i === 0 ? base.get(name).text : textAfter(name, i);
+  };
+  // The last commit up to i that changed the file, or 0 when that is none.
+  const lastChange = (name, i) => {
     while (i > 0 && !patches[i].has(name)) i = baseOf(i);
-    return i === 0 ? base.get(name) : textAfter(name, i);
+    return i;
+  };
+  // A binary file has no edits. That counts for one commit only: the file can be text before it or after it.
+  const noEdits = (name, i) => !!patches[i].get(name)?.noText;
+  const hasNoText = (name, i) => {
+    const last = lastChange(name, i);
+    if (last === 0) return !!base.get(name).noText;
+    return noEdits(name, last) && (last === i || patches[last].get(name).after === undefined);
   };
   const textAfter = remember((name, i) => {
+    if (noEdits(name, i)) return patches[i].get(name).after ?? '';
     const before = textAt(name, baseOf(i)), parts = [];
     let old = 0;
     for (const { at, remove, add } of placed(name, i)) {
@@ -56,7 +68,7 @@ export const createOnion = () => {
 
   // The edits of commit i, with their place in the old text counted from its start.
   const placed = remember((name, i) => {
-    const edits = !noText.has(name) && patches[i].get(name)?.edits || [];
+    const edits = patches[i].get(name)?.edits || [];
     if (!edits.length) return edits;
     const text = textAt(name, baseOf(i)), lines = [0];
     for (let at = text.indexOf('\n'); at >= 0; at = text.indexOf('\n', at + 1)) lines.push(at + 1);
@@ -92,12 +104,13 @@ export const createOnion = () => {
       const key = at + (marker.whole ? ' sideways' : '');
       if (!spots.has(key)) spots.set(key, { at, ...marker });
     };
-    for (let i = now + 1; i < history.length; i++) for (const e of placed(name, i)) {
+    // Without edits there is no way to tell where a place ends up, so the markers stop at such a commit.
+    for (let i = now + 1; i < history.length && !noEdits(name, i); i++) for (const e of placed(name, i)) {
       const move = pos => { for (let k = i - 1; k > now; k--) pos = back(name, pos, k); return pos; };
       if (e.remove) put(move(e.at), { sign: '-', commit: i, when: 'future', whole: e.whole });
       if (e.add) put(move(e.at + e.remove.length), { sign: '+', commit: i, when: 'future', whole: e.whole });
     }
-    for (let i = now - 1; i > 0; i--) {
+    for (let i = now - 1; i > 0 && !noEdits(name, i + 1); i--) {
       let shift = 0;
       for (const e of placed(name, i)) {
         let pos = e.at + shift;
@@ -114,6 +127,6 @@ export const createOnion = () => {
     get ALL() { return ALL; },
     get complete() { return complete; },
     changed: (name, i) => patches[i].has(name),
-    hasNoText: name => noText.has(name),
+    hasNoText,
   };
 };

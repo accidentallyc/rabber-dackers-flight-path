@@ -186,16 +186,15 @@ func explain(err error, problem *bytes.Buffer) error {
 	return err
 }
 
-// Text reads files as they were at one commit, with one git command that stays open.
-type Text struct {
-	commit string
-	cmd    *exec.Cmd
-	in     io.WriteCloser
-	out    *bufio.Reader
+// Texts reads files as they were at any commit, with one git command that stays open.
+type Texts struct {
+	cmd *exec.Cmd
+	in  io.WriteCloser
+	out *bufio.Reader
 }
 
-// TextAt starts reading files at a commit. Close it when done.
-func (r Repo) TextAt(ctx context.Context, commit string) (*Text, error) {
+// Texts starts reading files. Close it when done.
+func (r Repo) Texts(ctx context.Context) (*Texts, error) {
 	cmd, _ := r.command(ctx, "cat-file", "--batch")
 	in, err := cmd.StdinPipe()
 	if err != nil {
@@ -205,35 +204,50 @@ func (r Repo) TextAt(ctx context.Context, commit string) (*Text, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Text{commit, cmd, in, bufio.NewReader(out)}, cmd.Start()
+	return &Texts{cmd, in, bufio.NewReaderSize(out, binaryCheck)}, cmd.Start()
 }
 
-// File gives the text of a file, or an empty text when the commit doesn't have it.
-func (t *Text) File(name string) (string, error) {
+// Git calls a file binary when there is a zero byte this close to its start.
+const binaryCheck = 8000
+
+// At gives the text of a file at a commit. It is empty when the commit doesn't have the file.
+// isText is false for a binary file or a submodule.
+func (t *Texts) At(commit, name string) (text string, isText bool, err error) {
 	if strings.Contains(name, "\n") {
-		return "", fmt.Errorf("can't read %q, because its name has a line break", name)
+		return "", false, fmt.Errorf("can't read %q, because its name has a line break", name)
 	}
-	if _, err := fmt.Fprintf(t.in, "%s:%s\n", t.commit, name); err != nil {
-		return "", err
+	if _, err := fmt.Fprintf(t.in, "%s:%s\n", commit, name); err != nil {
+		return "", false, err
 	}
-	head, err := t.out.ReadString('\n') // "<hash> blob <size>", or "<name> missing"
+	head, err := t.out.ReadString('\n') // "<hash> blob <size>", "<name> missing", or "<hash> submodule"
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	if strings.HasSuffix(head, " missing\n") {
-		return "", nil
+		return "", true, nil
+	}
+	if strings.HasSuffix(head, " submodule\n") {
+		return "", false, nil
 	}
 	size, err := strconv.Atoi(strings.TrimSpace(head[strings.LastIndexByte(head, ' ')+1:]))
 	if err != nil {
-		return "", fmt.Errorf("unexpected answer from git cat-file: %q", head)
+		return "", false, fmt.Errorf("unexpected answer from git cat-file: %q", head)
 	}
-	text := make([]byte, size+1) // git adds a line break
-	_, err = io.ReadFull(t.out, text)
-	return string(text[:size]), err
+	start, err := t.out.Peek(min(size, binaryCheck))
+	if err != nil {
+		return "", false, err
+	}
+	if bytes.IndexByte(start, 0) >= 0 {
+		_, err = io.CopyN(io.Discard, t.out, int64(size)+1)
+		return "", false, err
+	}
+	whole := make([]byte, size+1) // git adds a line break
+	_, err = io.ReadFull(t.out, whole)
+	return string(whole[:size]), true, err
 }
 
 // Close stops reading.
-func (t *Text) Close() error {
+func (t *Texts) Close() error {
 	t.in.Close()
 	return t.cmd.Wait()
 }

@@ -55,6 +55,11 @@ commit('Change a new file and delete an old one', { 'new.txt': 'brand new 😀\n
 commit('Add a picture, and a file that goes away again', { 'picture.png': Buffer.from([137, 80, 78, 71, 0, 1, 2, 3]), 'brief.txt': 'only here for a moment\n' });
 commit('Remove the brief file', { 'brief.txt': null });
 
+git('checkout', '-qb', 'feature/hide', 'master');
+commit('Make a file binary', { 'hello.txt': 'bye\0\n' });
+commit('Make it text again', { 'hello.txt': 'hidden once\n' });
+commit('Change it', { 'hello.txt': 'hidden twice\n' });
+
 git('checkout', '-q', 'master');
 git('branch', 'feature/empty');
 commit('Master moves on', { 'later.txt': 'not part of any PR\n' });

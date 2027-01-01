@@ -31,7 +31,7 @@ func repo(t *testing.T, steps ...string) git.Repo {
 				t.Fatal(err)
 			}
 			run("add", "-A")
-			run("commit", "-qm", what)
+			run("commit", "-qm", strings.ReplaceAll(what, "\x00", "0"))
 		case "delete":
 			run("rm", "-q", what)
 			run("commit", "-qm", step)
@@ -67,6 +67,9 @@ func events(t *testing.T, r git.Repo) string {
 			}
 			if e.NoText {
 				edits = append(edits, "no text")
+			}
+			if e.After != nil {
+				edits = append(edits, "after="+*e.After)
 			}
 			lines = append(lines, "patch "+names[e.From]+".."+names[e.To]+" "+e.File+" "+strings.Join(edits, ","))
 		case Done:
@@ -129,6 +132,24 @@ func TestABranchWithItsOwnFirstCommit(t *testing.T) {
 		"patch commit-BASE..b=2 a >1", "patch commit-BASE..b=2 b >2", "done")
 }
 
+func TestAFileThatIsBinaryForOneCommit(t *testing.T) {
+	t.Parallel()
+	r := repo(t, "write a=1", "branch feature", "write a=\x00", "write a=2", "write a=3")
+	check(t, r,
+		"commit a=0", "commit a=2", "commit a=3",
+		"text a=1", "patch commit-BASE..commit-ALL a 1>3",
+		"patch commit-BASE..a=0 a no text", "patch a=0..a=2 a no text,after=2", "patch a=2..a=3 a 2>3", "done")
+}
+
+func TestAFileThatEndsBinary(t *testing.T) {
+	t.Parallel()
+	r := repo(t, "write a=1", "branch feature", "write a=2", "write a=\x00")
+	check(t, r,
+		"commit a=2", "commit a=0",
+		"text a=1", "patch commit-BASE..commit-ALL a no text",
+		"patch commit-BASE..a=2 a 1>2", "patch a=2..a=0 a no text", "done")
+}
+
 // Plays every commit of this repository, and compares each text with what git has.
 func TestThisRepository(t *testing.T) {
 	t.Parallel()
@@ -145,8 +166,11 @@ func TestThisRepository(t *testing.T) {
 		t.Skip("the branches are not here")
 	}
 	texts, patches := map[string]string{}, 0
-	var after *git.Text // the files after one commit. The patches of a commit come together, so it opens once for each
-	commit := ""
+	after, err := r.Texts(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer after.Close()
 	err = Stream(context.Background(), r, refs["master"], refs["feature/prototype"], func(event any) error {
 		switch e := event.(type) {
 		case Text:
@@ -157,16 +181,7 @@ func TestThisRepository(t *testing.T) {
 			}
 			patches++
 			texts[e.File] = play(texts[e.File], e)
-			if e.To != commit {
-				commit = e.To
-				if after != nil {
-					after.Close()
-				}
-				if after, err = r.TextAt(context.Background(), commit); err != nil {
-					return err
-				}
-			}
-			if want, err := after.File(e.File); err != nil || texts[e.File] != want {
+			if want, _, err := after.At(e.To, e.File); err != nil || texts[e.File] != want {
 				t.Errorf("%s at %s is wrong", e.File, e.To)
 			}
 		}

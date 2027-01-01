@@ -162,6 +162,47 @@ Feature: Review Pane's Onion Diff Feature
             When I scroll right until more than 50% of the diff panel for "last.txt" is visible
             Then the patches in "last.txt" are played
 
+    Rule: Each diff panel has one button to play, pause or replay it
+
+        # The button is on the top right of the panel. It shows what pressing it does, and it only works on its own panel.
+        # Panels still start by themselves, one after another from left to right.
+        # The animation of an edit is made of parts: mark the text red, show the marker, delete, open or close lines, add.
+        # A pause is not abrupt: the part that is playing finishes first.
+
+        Background:
+            Given I am on a commit that changed "first.txt" and "second.txt"
+            And both diff panels are on screen
+
+        Scenario: A panel that waits for its turn
+            When "first.txt" is playing
+            Then the button of "first.txt" is a pause button
+            And the button of "second.txt" is a play button
+
+        Scenario: Playing a panel before its turn
+            Given "first.txt" is playing
+            When I press the play button of "second.txt"
+            Then the patches in "second.txt" are played right away
+            And "first.txt" keeps playing
+
+        Scenario: Pausing a panel
+            Given "first.txt" is playing
+            When I press the pause button of "first.txt"
+            Then its button is a play button
+            And "first.txt" finishes the part of the animation it is in, such as a line that opens
+            And "first.txt" stops before the next part
+            And "second.txt" gets its turn
+
+        Scenario: Playing a paused panel
+            Given I paused "first.txt" halfway through an edit
+            When I press the play button of "first.txt"
+            Then "first.txt" goes on from where it stopped
+
+        Scenario: Replaying a panel
+            Given every patch in "first.txt" has been played
+            Then its button is a replay button
+            When I press the replay button of "first.txt"
+            Then "first.txt" starts over from the text before the commit
+
     Rule: An edit shows its markers once, however many lines it covers
 
         Scenario: Many lines deleted

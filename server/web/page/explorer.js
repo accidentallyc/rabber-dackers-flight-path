@@ -1,4 +1,4 @@
-// The nav pane: large icons on the left, and the panel of the selected icon. The branch explorer is the only one for now.
+// The branch explorer: the panel of the nav pane to choose branches, and to see the changed files.
 import { $, el, stroke } from './motion.js';
 
 const CHEVRON = `<svg viewBox="0 0 12 12" aria-hidden="true"><path d="m2.5 4.5 3.5 3.5 3.5-3.5" ${stroke}/></svg>`;
@@ -9,14 +9,6 @@ const FLAT = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h
 const branch = $('branch'), target = $('target');
 let files = [], tree = true;
 const closed = new Set(); // folders that I closed
-
-// --- Panel ---
-const setOpen = open => {
-  $('side').classList.toggle('open', open);
-  $('explorer').inert = !open;
-};
-$('explorer-icon').onclick = () => setOpen(true);
-$('collapse').onclick = () => setOpen(false);
 
 // --- Branches ---
 const fill = (select, branches, hint) => {

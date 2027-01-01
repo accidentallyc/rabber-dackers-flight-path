@@ -4,6 +4,8 @@ import { createOnion } from './onion.js';
 import { events } from './stream.js';
 import * as explorer from './explorer.js';
 import * as pane from './pane.js';
+import './nav.js';
+import './staged.js';
 
 // In case I am just looking through the branches. The feedback is instant, but the heavy work waits.
 const GRACE = 2000;
@@ -38,12 +40,12 @@ const load = async ({ branch, target }) => {
   const query = new URLSearchParams({ target: target.ref, branch: branch.ref });
   const started = () => { setLoading(false); say(pane.isWaiting() ? `Loading ${branch.name}` : '', true); };
   try {
-    for await (const event of events('/api/review?' + query, signal)) {
+    for await (const event of events('/api/review?' + query, { signal })) {
       if (signal.aborted) return;
       if (event.type === 'error') throw new Error(event.message);
       onion.add(event);
       if (event.type === 'commits') {
-        pane.open(onion);
+        pane.open(onion, { branch: branch.ref, target: target.ref });
         explorer.showFiles(changed);
       }
       if (event.type === 'patch' && event.to === 'commit-ALL') {

@@ -71,7 +71,7 @@ const markerOf = ({ sign, commit, when, text }, onion, go) => {
   marker.type = 'button';
   marker.innerHTML = icon(sign);
   marker.setAttribute('aria-label', when === 'now' ? `This commit deleted "${text}"`
-    : `Commit ${onion.history[commit].hash} ${sign === '+' ? 'adds' : 'deletes'} text here. Go to it.`);
+    : `Commit ${onion.history[commit].short} ${sign === '+' ? 'adds' : 'deletes'} text here. Go to it.`);
   if (when !== 'now') marker.onclick = () => go(commit);
   if (text) {
     marker.onmouseenter = marker.onfocus = () => showTip(marker, text);
@@ -88,8 +88,12 @@ const rowOf = shut => {
   row.append(num, text);
   return Object.assign(row, { num, text });
 };
+// The rows without the message boxes between them.
+const rowsIn = file => [...file.querySelectorAll(':scope > .row')];
+/** The rows that are left once every edit has played. So row 0 is line 1 of the file after the current commit. */
+export const liveRows = scroller => scroller.firstChild ? rowsIn(scroller.firstChild).filter(row => !row.going) : [];
 const tidy = file => {
-  const rows = [...file.children].filter(r => !r.classList.contains('shut'));
+  const rows = rowsIn(file).filter(r => !r.classList.contains('shut'));
   rows.forEach((row, i) => {
     row.classList.toggle('marks', !!row.querySelector('.marker:not(.wait)'));
     // The empty text after the last line break is not a line.
@@ -98,10 +102,12 @@ const tidy = file => {
 };
 
 // --- Draw a file as it was before commit `now`, and return its edits, ready to play. `go` moves to another commit ---
-export const drawFile = (file, onion, name, now, alive, go) => {
+export const drawFile = (scroller, onion, name, now, alive, go) => {
   const before = onion.textAt(name, onion.baseOf(now)), markers = onion.markersAt(name, now), plays = [];
+  const file = el('div', 'rows');
   let row = rowOf(), old = 0, at = 0;
-  file.replaceChildren(row);
+  file.append(row);
+  scroller.replaceChildren(file);
   const put = (m, target) => (m.whole ? target.num : target.text).append(markerOf(m, onion, go).spot);
   const markersHere = () => { while (markers.length && markers[0].at <= at) put(markers.shift(), row); };
   // Adds text that stays, in the longest runs without a line break or a marker in them.
@@ -172,6 +178,7 @@ export const drawFile = (file, onion, name, now, alive, go) => {
     at += e.add.length;
     const moveTail = () => { if (tail) { while (tail.nextSibling) tailTo.text.append(tail.nextSibling); tail.remove(); tail = null; } };
     const anchor = (dels[0] || adds[0]).box;
+    for (const r of closing) r.going = true;
     plays.push({ anchor, play: async () => {
       if (dels.length) {
         for (const { box, length } of dels) setWidth(box.firstChild, length);
@@ -202,6 +209,8 @@ export const drawFile = (file, onion, name, now, alive, go) => {
   keep(before.slice(old));
   at = Infinity;
   markersHere();
+  // Room for the message icon left of a long line number.
+  file.style.setProperty('--more', Math.max(0, String(file.children.length).length - 2) + 'ch');
   tidy(file);
   return plays;
 };

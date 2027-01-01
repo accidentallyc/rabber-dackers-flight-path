@@ -41,12 +41,14 @@ main{position:relative;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:8p
 h2{font-size:16px;margin:8px 10px;display:flex;flex-wrap:wrap;gap:0 14px;align-items:baseline}
 h2 small{font-weight:400;font-size:14px}
 .file{contain:strict;background:var(--file);border-radius:14px;overflow:auto;overscroll-behavior:contain;font:14px/22px var(--mono);padding:8px 0;outline:0;overflow-anchor:none}
-.row{position:relative;display:flex;height:22px;width:max-content;min-width:100%;transition:height var(--spatial)}
+/* As wide as the longest line, so that no row ends early and takes its line number along when the file scrolls right. */
+.rows{width:max-content;min-width:100%}
+.row{position:relative;display:flex;height:22px;transition:height var(--spatial)}
 .row.marks{height:42px}
 .row.shut{height:0;overflow:hidden}
 .row::before{content:"";position:absolute;inset:0 0 auto;height:0;background:var(--band);transition:height var(--spatial)}
 .row.marks::before{height:20px}
-.num{flex:none;width:84px;position:sticky;left:0;z-index:1;border-right:1px solid var(--rule);background:var(--file);color:var(--soft);display:flex;align-items:flex-end}
+.num{flex:none;width:84px;position:sticky;left:0;z-index:2;border-right:1px solid var(--rule);background:var(--file);color:var(--soft);display:flex;align-items:flex-end}
 .row.marks .num{background:linear-gradient(var(--band) 20px,var(--file) 0)}
 .num>b{font-weight:400;width:46px;text-align:right}
 .text{white-space:pre;padding:0 24px 0 10px;align-self:flex-end;height:22px;position:relative}

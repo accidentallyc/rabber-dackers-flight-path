@@ -155,6 +155,41 @@ export default {
     equal(await page.locator('#timeline button').count(), 7, '5 commits, ALL and refresh');
     equal(await selected(page), 'ALL', 'selected');
   },
+  'markers go under the line numbers when a file scrolls right': async ({ open, ok, equal, shot }) => {
+    const page = await open({ ...FAST, viewport: { width: 700, height: 800 } });
+    await load(page, 'feature/one');
+    await go(page, 3);
+    await page.waitForFunction(() => document.querySelector('.text .marker.future'));
+    await scrollTo(page, 'hello.txt');
+    // Scrolls until a marker of the text is in the middle of the line numbers, and asks what is on top there.
+    const top = await page.evaluate(() => {
+      const panel = [...document.querySelectorAll('.panel')].find(p => p.querySelector('h2').firstChild.data === 'hello.txt');
+      const file = panel.querySelector('.file'), marker = file.querySelector('.text .marker.future');
+      const middle = node => { const r = node.getBoundingClientRect(); return r.left + r.width / 2; };
+      const num = marker.closest('.row').num;
+      file.scrollLeft = middle(marker) - middle(num);
+      const r = marker.getBoundingClientRect(), x = middle(marker);
+      return { off: Math.abs(x - middle(num)), num: num.contains(document.elementFromPoint(x, r.top + r.height / 2)) };
+    });
+    ok(top.off < 30, `the marker is ${top.off}px away from the line numbers`);
+    equal(top.num, true, 'the line numbers are on top');
+    await shot(page, 'scrolled-right');
+  },
+  'the line numbers stay in one column when a file scrolls right': async ({ open, ok, equal, shot }) => {
+    const page = await open({ ...FAST, viewport: { width: 700, height: 800 } });
+    await load(page, 'feature/one');
+    await scrollTo(page, 'hello.txt');
+    ok(await plays(page, 'hello.txt', await page.evaluate(() => onionDiff.textAt('hello.txt', 5)), 5000), 'hello.txt ends on the wrong text');
+    const seen = await page.evaluate(() => {
+      const panel = [...document.querySelectorAll('.panel')].find(p => p.querySelector('h2').firstChild.data === 'hello.txt');
+      const file = panel.querySelector('.file'), edge = file.getBoundingClientRect().left;
+      file.scrollLeft = file.scrollWidth;
+      return { scrolled: file.scrollLeft, lefts: [...new Set([...file.querySelectorAll('.row:not(.shut) .num')].map(n => Math.round(n.getBoundingClientRect().left - edge)))] };
+    });
+    ok(seen.scrolled > 100, `it only scrolled ${seen.scrolled}px`);
+    equal(seen.lefts, [0], 'distances of the line numbers from the left edge');
+    await shot(page, 'numbers-in-one-column');
+  },
   'pinned panels stay': async ({ open, equal }) => {
     const page = await open(FAST);
     await load(page, 'feature/one');

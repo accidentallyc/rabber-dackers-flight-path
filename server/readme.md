@@ -2,39 +2,18 @@
 
 Runs on your computer, reads a git repository there, and serves the review pane. It only reads: it never fetches, commits or changes anything.
 
-## 1. Install git and Go
+## 1. Install Go
 
-You need git 2.31 or newer, and Go 1.22 or newer.
+You need Go 1.22 or newer.
 
-**macOS**
+| | |
+| --- | --- |
+| macOS | Download the installer from https://go.dev/dl and open it. Choose ARM64 for an Apple chip, or x86-64 for an Intel one |
+| Windows | `winget install --id GoLang.Go -e` |
+| Ubuntu 24.04 or newer | `sudo apt update && sudo apt install golang-go` |
+| Another Linux | Follow https://go.dev/doc/install |
 
-1. Open Terminal and run `xcode-select --install`. This installs git.
-2. Download the macOS installer from https://go.dev/dl and open it. Choose ARM64 for an Apple chip, or x86-64 for an Intel one.
-
-**Windows**
-
-Open PowerShell and run:
-
-```
-winget install --id Git.Git -e
-winget install --id GoLang.Go -e
-```
-
-**Ubuntu 24.04 or newer**
-
-```
-sudo apt update
-sudo apt install git golang-go
-```
-
-On another Linux, install git with its package manager, and Go from https://go.dev/doc/install.
-
-Then **open a new terminal**, so it finds what you installed, and check both:
-
-```
-git --version
-go version
-```
+Then **open a new terminal**, so it finds Go, and check it with `go version`.
 
 ## 2. Get the code and build it
 

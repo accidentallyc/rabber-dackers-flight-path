@@ -45,7 +45,8 @@ Decided (GC4). You can comment on the whole file, and on a line or a few lines i
 
 ## Open Items
 
-- GC7 - How you write a comment on the whole file, from wanting to comment to seeing it held.
+- GC7 - Writing a comment on the whole file. Opening the message box is in the feature file, what comes after it is open.
+- GC9 - Papa said "review panel". Read as the diff panel, the one for a single file. Waiting for Papa to confirm.
 - GC8 - `review-pane-comments.feature` and `review-pane-onion-diff.feature` have the same title.
 - Not tested: nothing has been posted to GitHub yet, all of this is from GitHub's docs and API schema.
 

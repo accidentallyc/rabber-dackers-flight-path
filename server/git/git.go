@@ -1,4 +1,4 @@
-// Package git runs the git commands. It only reads, and it never fetches.
+// Package git runs the git commands. It never fetches, commits or changes anything in the repository.
 package git
 
 import (

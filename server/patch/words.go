@@ -149,7 +149,7 @@ var hunk = regexp.MustCompile(`(?m)^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@`)
 
 // changesFromGit lets git compare the words of a huge part, by giving it one word on each line.
 func changesFromGit(a, b []string, at int) ([]change, error) {
-	dir, err := os.MkdirTemp("", "words")
+	dir, err := makeTemp()
 	if err != nil {
 		return nil, err
 	}

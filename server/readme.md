@@ -1,6 +1,8 @@
 # Flight Path server
 
-Runs on your computer, reads a git repository there, and serves the review pane. It only reads: it never fetches, commits or changes anything.
+Runs on your computer, reads a git repository there, and serves the review pane. It never fetches, commits or changes anything in your repository.
+
+To compare very large changes, it writes the changed words to a `flight-path-…` folder in your system's temp folder, and deletes it afterwards. If you stop the server in the middle of that, the next start deletes it.
 
 ## 1. Install Go
 

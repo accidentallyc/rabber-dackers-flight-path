@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"flightpath/git"
+	"flightpath/patch"
 	"flightpath/web"
 )
 
@@ -39,6 +40,7 @@ func serve(folder string, port int) error {
 	if err != nil {
 		return err
 	}
+	patch.RemoveLeftovers()
 	// Only this computer can reach it, because it shows private code.
 	listener, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
 	if err != nil {

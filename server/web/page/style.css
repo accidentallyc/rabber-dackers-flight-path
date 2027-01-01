@@ -37,7 +37,7 @@ summary:hover{background:var(--band)}
 details>:not(summary){margin-left:22px}
 summary{cursor:pointer;list-style:none}
 summary::-webkit-details-marker{display:none}
-details:not([open])>summary svg{transform:rotate(-90deg)}
+details:not([open])>summary>svg{transform:rotate(-90deg)}
 main{position:relative;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:8px}
 #strip{grid-area:1/1;display:flex;overflow-x:auto;overflow-y:hidden;padding:3px;margin:-3px}
 .panel{flex:none;background:var(--card);border:2px solid var(--ink);border-radius:22px;padding:12px;display:grid;grid-template-rows:auto auto minmax(0,1fr)}

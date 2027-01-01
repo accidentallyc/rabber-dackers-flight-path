@@ -157,6 +157,12 @@ export default {
     equal(await strip(page), 'docs/list.txt | docs/notes.txt | goodbye.txt | hello.txt', 'panels after unhiding the file');
     await folder.locator('span').click();
     ok(!await entry(page, 'list.txt').isVisible(), 'the folder does not close any more');
+    const turned = () => folder.locator('svg').evaluateAll(all => all.map(s => getComputedStyle(s).transform !== 'none'));
+    equal(await turned(), [true, false], 'only the arrow turns when the folder is closed, and not the hide icon');
+    await shot(page, 'closed-folder-hover');
+    await toggle.click();
+    await settle(3);
+    equal(await turned(), [true, false], 'only the arrow turns, and not the unhide icon');
   },
   'a file that is added to a hidden folder later is hidden too': async ({ open, equal }) => {
     const page = await open(FAST);

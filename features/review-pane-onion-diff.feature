@@ -1,4 +1,4 @@
-Feature: Review Pane
+Feature: Review Pane's Onion Diff Feature
     # A patch is "played" when it is physically applied to the text.
     # Entering the screen plays it. There are other ways to play it, like pressing the marker.
 

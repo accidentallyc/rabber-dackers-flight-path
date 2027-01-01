@@ -45,8 +45,7 @@ Decided (GC4). You can comment on the whole file, and on a line or a few lines i
 
 ## Open Items
 
-- GC7 - What Submit does when no flight-review was started.
-- GC9 - Papa said "review panel", then "the pane". Is the message icon and its box on each diff panel, or one for the whole review pane?
+- GC10 - What Submit does once a flight-review has started. Without one it is settled (GC7), Papa: "Singular comment straight to gh".
 - GC8 - `review-pane-comments.feature` and `review-pane-onion-diff.feature` have the same title.
 - Not tested: nothing has been posted to GitHub yet, all of this is from GitHub's docs and API schema.
 

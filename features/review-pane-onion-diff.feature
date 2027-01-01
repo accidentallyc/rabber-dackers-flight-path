@@ -164,7 +164,7 @@ Feature: Review Pane's Onion Diff Feature
 
     Rule: Each diff panel has one button to play, pause or replay it
 
-        # The button is on the top right of the panel. It shows what pressing it does, and it only works on its own panel.
+        # The button is on the top right of the panel. It shows what pressing it does to its own panel.
         # Panels still start by themselves, one after another from left to right.
         # The animation of an edit is made of parts: mark the text red, show the marker, delete, open or close lines, add.
         # A pause is not abrupt: the part that is playing finishes first.
@@ -182,7 +182,7 @@ Feature: Review Pane's Onion Diff Feature
             Given "first.txt" is playing
             When I press the play button of "second.txt"
             Then the patches in "second.txt" are played right away
-            And "first.txt" keeps playing
+            And "first.txt" pauses
 
         Scenario: Pausing a panel
             Given "first.txt" is playing

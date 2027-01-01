@@ -66,30 +66,35 @@ type failure struct {
 // stream sends the events of a review, one JSON object on each line. It stops when the page goes away.
 func stream(w http.ResponseWriter, r *http.Request, repo git.Repo) {
 	target, branch := r.URL.Query().Get("target"), r.URL.Query().Get("branch")
-	if !known(r.Context(), repo, target) || !known(r.Context(), repo, branch) {
+	if find(r.Context(), repo, target) == nil || find(r.Context(), repo, branch) == nil {
 		http.Error(w, "no such branch", http.StatusNotFound)
 		return
 	}
-	w.Header().Set("Content-Type", "application/x-ndjson")
-	lines, control := json.NewEncoder(w), http.NewResponseController(w)
-	send := func(event any) error {
-		if err := lines.Encode(event); err != nil {
-			return err
-		}
-		return control.Flush()
-	}
+	send := lines(w)
 	if err := review.Stream(r.Context(), repo, target, branch, send); err != nil && r.Context().Err() == nil {
 		send(failure{"error", err.Error()})
 	}
 }
 
-// known makes sure that only a branch from the list ever reaches a git command.
-func known(ctx context.Context, repo git.Repo, ref string) bool {
+// lines starts an answer with one JSON object on each line, and sends each line at once.
+func lines(w http.ResponseWriter) func(event any) error {
+	w.Header().Set("Content-Type", "application/x-ndjson")
+	lines, control := json.NewEncoder(w), http.NewResponseController(w)
+	return func(event any) error {
+		if err := lines.Encode(event); err != nil {
+			return err
+		}
+		return control.Flush()
+	}
+}
+
+// find makes sure that only a branch from the list ever reaches a git command. It is nil for any other.
+func find(ctx context.Context, repo git.Repo, ref string) *git.Branch {
 	list, _ := repo.BranchesStub(ctx)
 	for _, b := range list {
 		if b.Ref == ref {
-			return true
+			return &b
 		}
 	}
-	return false
+	return nil
 }

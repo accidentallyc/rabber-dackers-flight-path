@@ -112,6 +112,15 @@ func (r Repo) Range(ctx context.Context, target, branch string) (Range, error) {
 	return in, nil
 }
 
+// FullHash gives the full hash of a commit, from the short one in a Commit.
+func (r Repo) FullHash(ctx context.Context, short string) (string, error) {
+	if short == "" || strings.Trim(short, "0123456789abcdef") != "" { // so a name or an option never gets here
+		return "", errors.New("no such commit")
+	}
+	out, err := r.output(ctx, "rev-parse", "--verify", "--end-of-options", short+"^{commit}")
+	return strings.TrimSpace(out), err
+}
+
 func (r Repo) emptyTree(ctx context.Context) (string, error) {
 	out, err := r.output(ctx, "hash-object", "-t", "tree", "--stdin")
 	return strings.TrimSpace(out), err

@@ -4,6 +4,8 @@ package github
 import (
 	"context"
 	"errors"
+	"fmt"
+	"net/url"
 )
 
 // API is the one spot that talks to GitHub. Gh is the only one for now, a GitHub App takes its place later.
@@ -27,15 +29,184 @@ type Comment struct {
 	Text                string
 }
 
+func (c Comment) onWholeFile() bool { return c.LastLine == 0 }
+
 // Single posts one comment on its own.
 func (c Client) Single(ctx context.Context, comment Comment) error {
-	/* find the PR of the branch */
-	/* post the comment on its commit */
-	return errors.New("not built yet")
+	pr, err := c.findPR(ctx, comment.Branch, comment.Target)
+	if err != nil {
+		return err
+	}
+	return c.single(ctx, pr, comment)
 }
 
 // Flush posts every held comment, and reports on each one as soon as it is known. The index is its place in comments.
+//
+// Comments written on ALL go in one gh-review. Comments written on one commit go one by one, because a gh-review is
+// always on one commit and each comment stays on the commit that it was written on.
 func (c Client) Flush(ctx context.Context, comments []Comment, report func(index int, problem error)) {
-	/* written on ALL: one gh-review, for each branch and newest commit */
-	/* written on one commit: one by one, on that commit */
+	type key struct{ branch, target, commit string }
+	onAll := map[key][]int{}
+	for i, comment := range comments {
+		if comment.OnAll {
+			k := key{comment.Branch, comment.Target, comment.Commit}
+			onAll[k] = append(onAll[k], i)
+		}
+	}
+	for i, comment := range comments {
+		if !comment.OnAll {
+			report(i, c.Single(ctx, comment))
+			continue
+		}
+		k := key{comment.Branch, comment.Target, comment.Commit}
+		together := onAll[k]
+		if together[0] != i { // it went along with the first one
+			continue
+		}
+		group := make([]Comment, len(together))
+		for at, index := range together {
+			group[at] = comments[index]
+		}
+		err := c.review(ctx, group)
+		for _, index := range together {
+			report(index, err)
+		}
+	}
+}
+
+const pulls = "repos/{owner}/{repo}/pulls"
+
+// findPR gives the path of the open PR of a branch. Flight Path itself only knows branches.
+func (c Client) findPR(ctx context.Context, branch, target string) (string, error) {
+	var open []struct {
+		Number int `json:"number"`
+		Base   struct {
+			Ref string `json:"ref"`
+		} `json:"base"`
+	}
+	if err := c.API.Call(ctx, "GET", pulls+"?state=open&per_page=100&head={owner}:"+url.QueryEscape(branch), nil, &open); err != nil {
+		return "", err
+	}
+	if len(open) == 0 {
+		return "", fmt.Errorf("there is no open PR for %s", branch)
+	}
+	for _, pr := range open {
+		// A branch with one PR can be reviewed against any target. With more PRs, only the target tells them apart.
+		if len(open) == 1 || pr.Base.Ref == target {
+			return fmt.Sprintf("%s/%d", pulls, pr.Number), nil
+		}
+	}
+	return "", fmt.Errorf("%s has %d open PRs, and none of them goes to %s", branch, len(open), target)
+}
+
+// place is where a comment goes, the way that GitHub wants it.
+type place struct {
+	Path        string `json:"path"`
+	Body        string `json:"body"`
+	Line        int    `json:"line,omitempty"`
+	Side        string `json:"side,omitempty"`
+	StartLine   int    `json:"start_line,omitempty"`
+	StartSide   string `json:"start_side,omitempty"`
+	SubjectType string `json:"subject_type,omitempty"`
+}
+
+// after is the side of a diff with the new text. A diff panel only has line numbers for that side.
+const after = "RIGHT"
+
+func placeOf(c Comment) place {
+	p := place{Path: c.File, Body: c.Text}
+	if c.onWholeFile() {
+		p.SubjectType = "file"
+		return p
+	}
+	p.Line, p.Side = c.LastLine, after
+	if c.FirstLine < c.LastLine { // GitHub refuses a start that is the same as the end
+		p.StartLine, p.StartSide = c.FirstLine, after
+	}
+	return p
+}
+
+func (c Client) single(ctx context.Context, pr string, comment Comment) error {
+	return c.API.Call(ctx, "POST", pr+"/comments", struct {
+		place
+		Commit string `json:"commit_id"`
+	}{placeOf(comment), comment.Commit}, nil)
+}
+
+type newReview struct {
+	Commit   string  `json:"commit_id"`
+	Event    string  `json:"event,omitempty"` // without it, GitHub keeps the gh-review open and shows it to nobody else
+	Comments []place `json:"comments,omitempty"`
+}
+
+// review posts comments that were written on the same ALL as one gh-review. Either all of them arrive, or none.
+func (c Client) review(ctx context.Context, comments []Comment) error {
+	pr, err := c.findPR(ctx, comments[0].Branch, comments[0].Target)
+	if err != nil {
+		return err
+	}
+	review := newReview{Commit: comments[0].Commit}
+	var onFiles []Comment
+	for _, comment := range comments {
+		if comment.onWholeFile() {
+			onFiles = append(onFiles, comment)
+		} else {
+			review.Comments = append(review.Comments, placeOf(comment))
+		}
+	}
+	if len(onFiles) == 0 {
+		review.Event = "COMMENT"
+		return c.API.Call(ctx, "POST", pr+"/reviews", review, nil)
+	}
+	return c.reviewWithFiles(ctx, pr, review, onFiles)
+}
+
+// reviewWithFiles takes more steps, because GitHub has no single call for a gh-review with a comment on a whole file:
+// open the gh-review, add those comments, and then submit it. When a step fails, the gh-review is removed again.
+func (c Client) reviewWithFiles(ctx context.Context, pr string, review newReview, onFiles []Comment) error {
+	var open struct {
+		ID   int    `json:"id"`
+		Node string `json:"node_id"`
+	}
+	if err := c.API.Call(ctx, "POST", pr+"/reviews", review, &open); err != nil {
+		return err
+	}
+	here := fmt.Sprintf("%s/reviews/%d", pr, open.ID)
+	err := func() error {
+		for _, comment := range onFiles {
+			if err := c.addFileComment(ctx, open.Node, comment); err != nil {
+				return err
+			}
+		}
+		return c.API.Call(ctx, "POST", here+"/events", map[string]string{"event": "COMMENT"}, nil)
+	}()
+	if err == nil {
+		return nil
+	}
+	if left := c.API.Call(ctx, "DELETE", here, nil, nil); left != nil {
+		return errors.Join(err, fmt.Errorf("an unsent gh-review stayed behind on the PR, discard it on GitHub before you try again: %w", left))
+	}
+	return err
+}
+
+// addFileComment uses GraphQL, because the REST API can't add a comment to an open gh-review.
+func (c Client) addFileComment(ctx context.Context, review string, comment Comment) error {
+	const add = `mutation($review: ID!, $path: String!, $body: String!) {
+  addPullRequestReviewThread(input: {pullRequestReviewId: $review, path: $path, body: $body, subjectType: FILE}) { thread { id } }
+}`
+	var answer struct {
+		Data struct {
+			Added struct {
+				Thread *struct{} `json:"thread"`
+			} `json:"addPullRequestReviewThread"`
+		} `json:"data"`
+	}
+	err := c.API.Call(ctx, "POST", "graphql", map[string]any{
+		"query":     add,
+		"variables": map[string]string{"review": review, "path": comment.File, "body": comment.Text},
+	}, &answer)
+	if err == nil && answer.Data.Added.Thread == nil { // otherwise the gh-review would be sent without it
+		return fmt.Errorf("GitHub did not take the comment on %s", comment.File)
+	}
+	return err
 }

@@ -124,10 +124,13 @@ Feature: Review Pane's Onion Diff Feature
             Then the diff panel for "hello.txt" is on the left
             And the diff panel for "goodbye.txt" is to the right of it
 
+        Scenario: The hide button
+            When I am on commit "aaa1"
+            Then I see a hide button to the right of the pin toggle on the diff panel for "goodbye.txt"
+
         Scenario: Hiding a file
             Given I am on commit "aaa1"
-            And I see a hide button to the right of the pin toggle on the diff panel for "goodbye.txt"
-            When I press the hide button
+            When I press the hide button on the diff panel for "goodbye.txt"
             Then I don't see a diff panel for "goodbye.txt"
 
         Scenario: A hidden file stays hidden on every commit

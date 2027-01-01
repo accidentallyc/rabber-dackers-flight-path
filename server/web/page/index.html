@@ -12,11 +12,12 @@
 <aside id="side" class="open" aria-label="Nav pane">
   <div id="icons">
     <button id="explorer-icon" type="button" aria-label="Branch explorer" title="Branch explorer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8.5v7M8.5 17.5c6 0 9-2 9-6.5M8.5 6a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0ZM8.5 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0ZM20 8.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button id="staged-icon" type="button" aria-label="Staged review" title="Staged review"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 9l3-5.5M17 9l-3-5.5M2.5 9h19M4 9l1.6 10.3a2 2 0 0 0 2 1.7h8.8a2 2 0 0 0 2-1.7L20 9"/> <path d="M9 12h6a.8.8 0 0 1 .8.8v2.9a.8.8 0 0 1-.8.8h-2.6L10.2 18.3v-1.8H9a.8.8 0 0 1-.8-.8v-2.9a.8.8 0 0 1 .8-.8Z" fill="currentColor" stroke="none"/></svg></button>
   </div>
-  <section id="explorer" aria-labelledby="explorer-title">
+  <section id="explorer" class="drawer" aria-labelledby="explorer-title">
     <header>
       <h2 id="explorer-title">Branch explorer</h2>
-      <button id="collapse" type="button" aria-label="Collapse the panel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 6-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button id="collapse" class="collapse" type="button" aria-label="Collapse the panel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 6-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     </header>
     <label for="branch">Branch</label>
     <div class="select"><select id="branch"></select></div>
@@ -29,6 +30,15 @@
       <button id="view" class="tool" type="button"></button>
     </header>
     <div id="files" tabindex="0" aria-label="Changed files"></div>
+  </section>
+  <section id="staged" class="drawer" aria-labelledby="staged-title" hidden>
+    <header>
+      <h2 id="staged-title">Staged review</h2>
+      <button class="collapse" type="button" aria-label="Collapse the panel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 6-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </header>
+    <ul id="staged-list" tabindex="0" aria-label="Staged comments"></ul>
+    <p id="send-problem" class="problem" role="alert"></p>
+    <button id="send" type="button" aria-label="Send the review to GitHub" title="Send the review to GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 10 14M21 3l-7 18-4-7-7-4Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
   </section>
 </aside>
 <main>

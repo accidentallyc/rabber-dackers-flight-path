@@ -5,6 +5,7 @@ import * as comments from './comments.js';
 
 const PIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16 9V4h1c.55 0 1-.45 1-1s-.45-1-1-1H7c-.55 0-1 .45-1 1s.45 1 1 1h1v5c0 1.66-1.34 3-3 3v2h5.97v7l1 1 1-1v-7H19v-2c-1.66 0-3-1.34-3-3z"/></svg>';
 const REPLAY = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3L19.5 9M19.5 4v5h-5" ${stroke}/></svg>`;
+const HIDE = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12s3.3-6 9-6 9 6 9 6-3.3 6-9 6-9-6-9-6ZM14.5 12a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0ZM4 4l16 16" ${stroke.replace('2.6', '2')}/></svg>`;
 const LEAST = 240; // the smallest width of a panel
 
 const strip = $('strip'), timeline = $('timeline');
@@ -17,7 +18,9 @@ let onion = null, session = null, current = 0, wanted = 0, dots = [];
 /** Starts on a new PR, at ALL. The panels appear while the patches arrive. `review` is its { branch, target, session }, with the refs of both branches. */
 export const open = (next, review) => {
   onion = next;
+  session?.removeEventListener('hidden', updatePanels);
   session = review.session;
+  session.addEventListener('hidden', updatePanels);
   comments.open({ onion, ...review });
   panels.forEach(panel => panel.run++); // stops what is still playing
   panels.clear();
@@ -33,41 +36,43 @@ export const open = (next, review) => {
 
 /** A file changed in the whole PR has arrived. */
 export const showArrived = name => {
-  if (current !== onion.ALL || panels.has(name)) return;
-  addPanel(name);
+  if (current === onion.ALL && isWanted(name) && !panels.has(name)) addPanel(name);
 };
 
 /** Every patch has arrived, so every commit can play now. */
 export const allArrived = () => {
   if (wanted !== current) return go(wanted);
-  // The pinned files that the whole PR didn't change, such as one that a commit adds and a later one deletes.
-  onion.names.filter(name => isWanted(name) && !panels.has(name)).forEach(addPanel);
+  updatePanels(); // adds the pinned files that the whole PR didn't change, such as one that a later commit deletes again
 };
 
 /** True while a commit is chosen that can't play yet, because its patches are still on their way. */
 export const isWaiting = () => !!onion && wanted !== current;
 
-// --- Diff panels: one for each file the commit changed, plus the pinned ones ---
-const isWanted = name => onion.changed(name, current) || session.isPinned(name);
+// --- Diff panels: one for each file the commit changed, plus the pinned ones, without the hidden ones ---
+// A pinned file that ALL didn't change waits until everything has arrived. Before that, its change can still be on its way.
+const isWanted = name => !session.isHidden(name) && (onion.changed(name, current) || (session.isPinned(name) && onion.complete));
 // Pinned panels are on the left. Next to that, the order is the one in which the server sends the files.
 // Pinning a panel doesn't move it at once: it goes to the left when you move to a commit.
 const byPlace = (a, b) => session.isPinned(b.name) - session.isPinned(a.name) || a.place - b.place;
 
 const panelOf = name => {
-  const node = el('section', 'panel'), bar = el('div', 'bar'), pin = el('button'), replay = el('button');
+  const node = el('section', 'panel'), bar = el('div', 'bar'), pin = el('button'), hide = el('button'), replay = el('button');
   const title = el('h2'), note = el('small'), file = el('div', 'file');
   const panel = { name, place: onion.names.indexOf(name), node, file, note, drawn: false, run: 0, plays: [], readyAt: 0 };
-  pin.type = replay.type = 'button';
+  pin.type = hide.type = replay.type = 'button';
   pin.innerHTML = PIN;
+  hide.innerHTML = HIDE;
   replay.innerHTML = REPLAY;
   pin.setAttribute('aria-label', 'Pin ' + name);
   pin.setAttribute('aria-pressed', session.isPinned(name));
+  hide.setAttribute('aria-label', 'Hide ' + name);
   replay.setAttribute('aria-label', 'Replay ' + name);
   pin.onclick = () => {
     session.togglePin(name);
     pin.setAttribute('aria-pressed', session.isPinned(name));
     move(pin.firstChild, [{ transform: 'translateY(-6px) rotate(-14deg)' }, { transform: 'none' }], spatialFast);
   };
+  hide.onclick = () => session.hide(name);
   replay.onclick = () => {
     move(replay.firstChild, [{ transform: 'rotate(-180deg)' }, { transform: 'none' }], spatial);
     reset(panel);
@@ -76,7 +81,7 @@ const panelOf = name => {
   file.setAttribute('aria-label', 'Diff of ' + name);
   file.addEventListener('scroll', pump);
   title.append(name, note);
-  bar.append(pin, replay);
+  bar.append(pin, hide, replay);
   node.append(bar, title, file);
   file.panel = panel;
   comments.attach(panel);
@@ -95,6 +100,24 @@ const addPanel = name => {
   move(panel.node, [{ transform: 'translateX(60px)' }, { transform: 'none' }], spatial);
   reset(panel);
   sizeSoon();
+};
+
+const removePanel = panel => {
+  const at = shown.indexOf(panel), left = shown[at - 1], right = shown[at + 1];
+  panel.run++; // stops what is still playing
+  panels.delete(panel.name);
+  shown.splice(at, 1);
+  if (left) panel.node.previousSibling.remove();
+  if (right) panel.node.nextSibling.remove();
+  if (left && right) right.node.before(dividerOf(left, right));
+  panel.node.remove();
+  hideTip();
+  sizeSoon();
+};
+/** Adds and removes panels on the current commit. The ones that stay are left alone. */
+const updatePanels = () => {
+  for (const panel of [...shown]) if (session.isHidden(panel.name)) removePanel(panel);
+  for (const name of onion.names) if (isWanted(name) && !panels.has(name)) addPanel(name);
 };
 
 // Back to before the current commit. The text is drawn once the panel is near the screen, so a big PR opens fast.
@@ -179,6 +202,8 @@ async function pump() {
 const size = () => {
   for (const { name, node } of shown) node.style.width = shown.length === 1 ? '100%'
     : `max(${LEAST}px, calc(${(widths.get(name) || 0.5) * 100}% - 12px))`;
+  drawSoon(); // another panel can be on screen now
+  pump();
 };
 const sizeSoon = onNextFrame(size);
 const dividerOf = (left, right) => {
@@ -193,7 +218,6 @@ const dividerOf = (left, right) => {
     widths.set(left.name, (l + by + 12) / room);
     widths.set(right.name, (r - by + 12) / room);
     size();
-    pump();
   };
   divider.onpointerdown = e => { divider.setPointerCapture(e.pointerId); divider.x = e.clientX; e.preventDefault(); divider.focus({ focusVisible: false }); };
   divider.onpointermove = e => {

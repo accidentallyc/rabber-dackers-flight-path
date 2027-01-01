@@ -1,5 +1,5 @@
 // Checks for review sessions, on the repository from fixture.mjs. Nothing reaches GitHub: the answers of the server are made up here.
-import { choose, go, load, panels, press } from './helpers.mjs';
+import { choose, go, load, panels, plays, press } from './helpers.mjs';
 
 const FAST = { reducedMotion: 'reduce' };
 // Both of these branches show docs/list.txt at ALL.
@@ -48,6 +48,36 @@ export default {
     await pin(page, 'hello.txt');
     await go(page, 2);
     equal(await strip(page), 'goodbye.txt | hello.txt', 'panels of commit 2, after unpinning');
+  },
+  'a hidden file has no panel on any commit': async ({ open, equal, shot }) => {
+    const page = await open(FAST);
+    await load(page, 'feature/one');
+    equal(await page.locator('.panel').first().locator('.bar button').evaluateAll(all => all.map(b => b.ariaLabel)), ['Pin docs/list.txt', 'Hide docs/list.txt', 'Replay docs/list.txt'], 'tools');
+    await shot(page, 'hide-button');
+    await press(page, 'Hide docs/notes.txt'); // between two others
+    equal(await strip(page), 'docs/list.txt | goodbye.txt | hello.txt', 'panels of ALL');
+    await press(page, 'Hide goodbye.txt');
+    await press(page, 'Hide docs/list.txt'); // the left-most
+    equal(await strip(page), 'hello.txt', 'panels of ALL');
+    await go(page, 2);
+    equal(await strip(page), 'hello.txt', 'panels of commit 2, which changed goodbye.txt');
+    await press(page, 'Hide hello.txt');
+    equal(await strip(page), '', 'panels when all are hidden');
+  },
+  'the next panel plays when one is hidden': async ({ open, ok, equal }) => {
+    const page = await open(FAST);
+    await load(page, 'feature/one');
+    for (const name of ['docs/list.txt', 'docs/notes.txt', 'goodbye.txt']) await press(page, 'Hide ' + name);
+    ok(await plays(page, 'hello.txt', await page.evaluate(() => onionDiff.textAt('hello.txt', 5)), 5000), 'hello.txt ends on the wrong text');
+  },
+  'hidden files stay with their branch': async ({ open, equal }) => {
+    const page = await open(FAST);
+    await load(page, 'feature/one');
+    await press(page, 'Hide docs/list.txt');
+    await swap(page, 'feature/two');
+    equal((await panels(page)).includes('docs/list.txt'), true, 'feature/two shows docs/list.txt');
+    await swap(page, 'feature/one');
+    equal(await strip(page), 'docs/notes.txt | goodbye.txt | hello.txt', 'panels after going back');
   },
   'a pinned file that the whole PR did not change comes back too': async ({ open, equal }) => {
     const page = await open(FAST);

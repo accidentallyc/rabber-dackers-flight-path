@@ -105,6 +105,13 @@ h2 small{font-weight:400;font-size:14px}
 #send{flex:none;align-self:end;margin-top:14px;width:44px;height:44px;border:0;border-radius:11px;display:grid;place-items:center;padding:0}
 #tip{position:fixed;z-index:9;pointer-events:none;background:var(--del);color:var(--ink);border:2px solid var(--delmark);border-radius:7px;padding:2px 7px;font:12px/18px var(--mono);white-space:pre-wrap;max-width:min(460px,calc(100vw - 16px));max-height:50vh;overflow:hidden}
 #tip[hidden]{display:none}
+/* Prototype of the right-click menu. */
+.context-menu{position:fixed;z-index:10;min-width:210px;max-height:calc(100vh - 16px);overflow:auto;padding:5px;border:2px solid var(--ink);border-radius:14px;background:var(--file);box-shadow:0 6px 20px #0004;user-select:none;outline:0}
+.context-menu[hidden]{display:none}
+.context-menu button{display:block;width:100%;padding:6px 12px;border:0;border-radius:8px;background:none;text-align:left;font-size:14px;cursor:default;outline:0}
+.context-menu button:focus{background:var(--now);color:#1e1e1e}
+.context-menu button:disabled{opacity:.45}
+.context-menu hr{margin:5px 8px;border:0;border-top:1px solid var(--rule)}
 footer{text-align:center}
 nav{position:relative;display:flex;gap:18px;overflow-x:auto;padding:36px 16px 0;justify-content:safe center}
 nav button{flex:none;width:44px;height:44px;border:0;background:none;padding:0;position:relative;display:grid;place-items:center}

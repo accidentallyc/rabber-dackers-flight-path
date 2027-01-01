@@ -6,6 +6,7 @@ import * as explorer from './explorer.js';
 import * as pane from './pane.js';
 import './nav.js';
 import './staged.js';
+import './context-menu.js';
 
 // In case I am just looking through the branches. The feedback is instant, but the heavy work waits.
 const GRACE = 2000;

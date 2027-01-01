@@ -14,6 +14,16 @@ Look here before you start, and load the skill that fits. They live in `.agents/
 
 Skills made for this project start with `pr-`. When you add one, link it in `.claude/skills` and add it to this table.
 
+## Glossary
+
+"Review" alone gets confusing, because Flight Path is a review tool. Use the word that fits:
+
+| Word | What it means |
+| --- | --- |
+| review | Looking through a branch in Flight Path, from branch to branch |
+| gh-review | The review on GitHub: comments grouped and sent together |
+| flight-review | The comments Flight Path holds until you send them |
+
 ## Before reading a long guide
 
 Answer a yes or no question from the shortest source first, such as one search or one page. Read a long guide only when you are about to do what it describes.

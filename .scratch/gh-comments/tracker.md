@@ -20,9 +20,7 @@ Requirement, Papa: "Hmm we keep the requirement however we choose to do it". Eac
 
 ## Glossary
 
-- **review**: looking through a branch in Flight Path, from branch to branch.
-- **gh-review**: the review on GitHub: comments grouped and sent together. Papa: "The word we stick with a is "gh-review" so it doesnt get confusing".
-- **flight-review**: the comments Flight Path holds until you send them. Started with "Start flight-review". Papa's word, the meaning is Claude's reading.
+- **review**, **gh-review**, **flight-review**: see the glossary in `AGENTS.md`. The meaning of flight-review is Claude's reading, Papa has not corrected it.
 - **Stub**: gh really posts to GitHub, from one spot in the server that the GitHub App takes over later. Not a fake post. Papa: "yup thats the right reading. Not the pretend post."
 
 ## Q&A

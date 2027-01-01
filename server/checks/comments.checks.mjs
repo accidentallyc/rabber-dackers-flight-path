@@ -1,10 +1,8 @@
 // Checks for commenting, on the repository from fixture.mjs. Nothing reaches GitHub: the answers of the server are made up here.
-import { go, load, plays } from './helpers.mjs';
+import { go, load, panelOf, plays, press, scrollTo } from './helpers.mjs';
 
-const panelOf = (page, name) => page.locator('.panel', { has: page.locator(`h2:text-is("${name}")`) });
 const played = async (page, name, i) => plays(page, name, await page.evaluate(([name, i]) => onionDiff.textAt(name, i), [name, i]), 5000);
 const row = (panel, line) => panel.locator('.row').nth(line - 1);
-const press = (page, name) => page.getByRole('button', { name, exact: true }).click();
 const buttons = page => page.locator('.comment .buttons button').allTextContents();
 
 // Answers every POST with `answer(path, body)`, and remembers what was posted. It also writes down each note that is played.
@@ -108,6 +106,8 @@ export default {
     const page = await withServer(open, undefined, { viewport: { width: 1100, height: 500 } });
     await load(page, 'feature/one');
     const panel = panelOf(page, 'hello.txt'), file = panel.locator('.file');
+    await scrollTo(page, 'hello.txt'); // it starts off screen, and while it plays the line can move away from the cursor
+    await played(page, 'hello.txt', 5);
     await openOnLine(page, panel, 2);
     const gaps = () => file.evaluate(f => {
       const box = f.querySelector('.comment').getBoundingClientRect(), left = f.getBoundingClientRect().left;

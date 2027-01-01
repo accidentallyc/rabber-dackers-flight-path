@@ -4,8 +4,9 @@ import { createOnion } from './onion.js';
 import { events } from './stream.js';
 import * as explorer from './explorer.js';
 import * as pane from './pane.js';
+import { sessionOf } from './session.js';
+import { showFlight } from './staged.js';
 import './nav.js';
-import './staged.js';
 
 // In case I am just looking through the branches. The feedback is instant, but the heavy work waits.
 const GRACE = 2000;
@@ -36,6 +37,7 @@ $('refresh').onclick = () => {
 const load = async ({ branch, target }) => {
   const { signal } = stream = new AbortController();
   const onion = createOnion(), changed = [];
+  let session = null;
   window.onionDiff = onion; // for the checks
   const query = new URLSearchParams({ target: target.ref, branch: branch.ref });
   const started = () => { setLoading(false); say(pane.isWaiting() ? `Loading ${branch.name}` : '', true); };
@@ -45,12 +47,15 @@ const load = async ({ branch, target }) => {
       if (event.type === 'error') throw new Error(event.message);
       onion.add(event);
       if (event.type === 'commits') {
-        pane.open(onion, { branch: branch.ref, target: target.ref });
-        explorer.showFiles(changed);
+        // The session swaps together with what is on screen. Until then you are still reviewing the branch before it.
+        session = sessionOf(branch.ref);
+        pane.open(onion, { branch: branch.ref, target: target.ref, session });
+        showFlight(session.flight);
+        explorer.showFiles(changed, session);
       }
       if (event.type === 'patch' && event.to === 'commit-ALL') {
         changed.push(event.file);
-        explorer.showFiles(changed);
+        explorer.showFiles(changed, session);
         pane.showArrived(event.file);
         started();
       }

@@ -2,7 +2,6 @@
 import { el, stroke } from './motion.js';
 import { liveRows } from './file.js';
 import { messageBox } from './message-box.js';
-import { stage } from './flight-review.js';
 import { COMMENT_SENT, play } from './sound.js';
 
 const BUBBLE = 'M4 5h16v11h-9l-5 4v-4H4Z';
@@ -18,8 +17,10 @@ const listOf = ({ name, commit }) => {
   return written.get(key);
 };
 
-/** Starts on another review: { onion, branch, target }, with the refs of both branches. */
+/** Starts on another review: { onion, branch, target, session }, with the refs of both branches. */
 export const open = next => {
+  // A flight-review outlives the boxes, so they have to let go of it.
+  for (const comment of [...written.values()].flat()) comment.box.detach();
   review = next;
   written.clear();
   unpoint();
@@ -71,8 +72,9 @@ const openBox = (panel, lines) => {
   const at = { name: panel.name, commit: panel.commit }; // the panel can move on to another commit
   const subject = !lines ? panel.name : lines.first === lines.last ? `line ${lines.first} of ${panel.name}` : `lines ${lines.first} to ${lines.last} of ${panel.name}`;
   comment.box = messageBox(subject, {
+    flight: review.session.flight,
     onCancel: close,
-    onStage: text => { stage(commentOn(at, lines, text)); close(); },
+    onStage: text => { review.session.flight.stage(commentOn(at, lines, text)); close(); },
     onSubmit: async text => {
       await submit(commentOn(at, lines, text));
       comment.done = true;

@@ -183,8 +183,15 @@ func (c Client) reviewWithFiles(ctx context.Context, pr string, review newReview
 	if err == nil {
 		return nil
 	}
+	// GitHub can have taken the last step without its answer getting here. Then it is sent, and can't be removed.
+	var now struct {
+		State string `json:"state"`
+	}
+	if c.API.Call(ctx, "GET", here, nil, &now) == nil && now.State != "PENDING" {
+		return nil
+	}
 	if left := c.API.Call(ctx, "DELETE", here, nil, nil); left != nil {
-		return errors.Join(err, fmt.Errorf("an unsent gh-review stayed behind on the PR, discard it on GitHub before you try again: %w", left))
+		return errors.Join(err, fmt.Errorf("the gh-review could not be removed again, so look at the PR on GitHub before you try again: %w", left))
 	}
 	return err
 }

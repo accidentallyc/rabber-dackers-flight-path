@@ -37,7 +37,8 @@ func (f *fake) Call(_ context.Context, method, path string, body, answer any) er
 func newFake() *fake {
 	return &fake{refuse: map[string]error{}, answers: map[string]string{
 		list: `[{"number":7,"base":{"ref":"master"}}]`,
-		"POST repos/{owner}/{repo}/pulls/7/reviews": `{"id":5,"node_id":"R5"}`,
+		"POST repos/{owner}/{repo}/pulls/7/reviews":  `{"id":5,"node_id":"R5"}`,
+		"GET repos/{owner}/{repo}/pulls/7/reviews/5": `{"state":"PENDING"}`,
 		"POST graphql": `{"data":{"addPullRequestReviewThread":{"thread":{"id":"T"}}}}`,
 	}}
 }
@@ -129,16 +130,26 @@ func TestReviewWithAWholeFile(t *testing.T) {
 }
 
 func TestAFailedReviewLeavesNothingBehind(t *testing.T) {
-	const remove = "DELETE repos/{owner}/{repo}/pulls/7/reviews/5"
+	const look, remove = "GET repos/{owner}/{repo}/pulls/7/reviews/5", "DELETE repos/{owner}/{repo}/pulls/7/reviews/5"
 	f := newFake()
 	f.refuse["POST graphql"] = errors.New("no")
 	check(t, flush(f, onAll("b.txt", 0, 0)), []string{"0 no"})
-	check(t, f.calls[3:], []string{remove})
+	check(t, f.calls[3:], []string{look, remove})
 
 	f = newFake()
 	f.answers["POST graphql"] = `{"data":{"addPullRequestReviewThread":{"thread":null}}}`
 	check(t, flush(f, onAll("b.txt", 0, 0)), []string{"0 GitHub did not take the comment on b.txt"})
-	check(t, f.calls[3:], []string{remove})
+	check(t, f.calls[3:], []string{look, remove})
+}
+
+func TestAReviewThatArrivedWithoutAnAnswerIsSent(t *testing.T) {
+	f := newFake()
+	f.refuse["POST repos/{owner}/{repo}/pulls/7/reviews/5/events"] = errors.New("no answer")
+	f.answers["GET repos/{owner}/{repo}/pulls/7/reviews/5"] = `{"state":"COMMENTED"}`
+	check(t, flush(f, onAll("b.txt", 0, 0)), []string{"0 ok"})
+	if last := f.calls[len(f.calls)-1]; !strings.HasPrefix(last, "GET ") {
+		t.Errorf("it went on with %s", last)
+	}
 }
 
 func TestOneRefusalDoesNotStopTheRest(t *testing.T) {

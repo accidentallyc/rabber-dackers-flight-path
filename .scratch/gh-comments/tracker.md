@@ -45,7 +45,7 @@ Decided (GC4). You can comment on the whole file, and on a line or a few lines i
 
 ## Open Items
 
-- GC10 - What Submit does once a flight-review has started. Without one it is settled (GC7), Papa: "Singular comment straight to gh".
+- GC10 - Dropped: the message box has no Submit once a flight-review has started, only "Add comment". Sending the review happens somewhere else, Papa: "The review piece removed (meaning different way tos ubmit review)".
 - GC8 - `review-pane-comments.feature` and `review-pane-onion-diff.feature` have the same title.
 - Not tested: nothing has been posted to GitHub yet, all of this is from GitHub's docs and API schema.
 

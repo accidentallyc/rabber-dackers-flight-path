@@ -27,6 +27,9 @@ button{font:inherit;color:inherit;cursor:pointer}
 #files{flex:1;min-height:0;overflow:auto;background:var(--file);border-radius:12px;padding:6px 0;font:14px/32px var(--mono);transition:opacity var(--spatial)}
 .entry{display:flex;align-items:center;gap:8px;width:max-content;min-width:100%;padding:0 12px;white-space:pre}
 .entry svg{flex:none;width:12px;height:12px}
+.hidden-file>span,.unhide svg:first-child{opacity:.45}
+.unhide{flex:none;width:32px;height:32px;margin:0 -10px;border:0;border-radius:9px;background:none;display:grid;place-items:center;padding:0}
+.entry:not(:hover)>.unhide:not(:focus-visible) svg:last-child,.entry:hover>.unhide svg:first-child,.unhide:focus-visible svg:first-child{display:none}
 details>:not(summary){margin-left:22px}
 summary{cursor:pointer;list-style:none}
 summary::-webkit-details-marker{display:none}

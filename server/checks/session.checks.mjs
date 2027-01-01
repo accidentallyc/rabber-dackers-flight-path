@@ -79,6 +79,37 @@ export default {
     await swap(page, 'feature/one');
     equal(await strip(page), 'docs/notes.txt | goodbye.txt | hello.txt', 'panels after going back');
   },
+  'a hidden file is less opaque in the changed files, and comes back from there': async ({ open, ok, equal, shot }) => {
+    const page = await open(FAST);
+    await load(page, 'feature/one');
+    await press(page, 'Hide docs/notes.txt');
+    await press(page, 'Hide goodbye.txt');
+    await press(page, 'Hide hello.txt');
+    const row = name => page.locator('#files .entry', { hasText: name });
+    const opacity = name => row(name).locator('span').evaluate(n => Number(getComputedStyle(n).opacity));
+    const unhide = row('goodbye.txt').locator('button');
+    await unhide.waitFor();
+    ok(await opacity('goodbye.txt') < await opacity('list.txt'), 'goodbye.txt is as opaque as list.txt');
+    const icons = () => unhide.locator('svg').evaluateAll(all => all.map(s => getComputedStyle(s).display !== 'none'));
+    const x = async name => (await row(name).locator('span').boundingBox()).x;
+    equal(await icons(), [true, false], 'the file icon shows, and not the unhide icon');
+    const before = await x('goodbye.txt');
+    await row('goodbye.txt').locator('span').hover();
+    equal(await icons(), [false, true], 'the unhide icon shows, and not the file icon');
+    equal(await x('goodbye.txt'), before, 'place of the name');
+    await shot(page, 'unhide-icon');
+    await row('goodbye.txt').locator('span').click();
+    equal(await strip(page), 'docs/list.txt', 'panels after pressing the name');
+    await unhide.click();
+    equal(await strip(page), 'docs/list.txt | goodbye.txt', 'panels of ALL');
+    await page.waitForFunction(() => document.querySelectorAll('.unhide').length === 2);
+    equal(await opacity('goodbye.txt'), await opacity('list.txt'), 'opacity');
+    await press(page, 'Unhide docs/notes.txt'); // between two others
+    equal(await strip(page), 'docs/list.txt | docs/notes.txt | goodbye.txt', 'panels of ALL');
+    await go(page, 1);
+    await go(page, 2);
+    equal((await panels(page)).includes('hello.txt'), false, 'hello.txt is still hidden');
+  },
   'a pinned file that the whole PR did not change comes back too': async ({ open, equal }) => {
     const page = await open(FAST);
     await load(page, 'feature/two');

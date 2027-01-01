@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Flight Path</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<aside id="side" class="open" aria-label="Nav pane">
+  <div id="icons">
+    <button id="explorer-icon" type="button" aria-label="Branch explorer" title="Branch explorer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8.5v7M8.5 17.5c6 0 9-2 9-6.5M8.5 6a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0ZM8.5 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0ZM20 8.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  </div>
+  <section id="explorer" aria-labelledby="explorer-title">
+    <header>
+      <h2 id="explorer-title">Branch explorer</h2>
+      <button id="collapse" type="button" aria-label="Collapse the panel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 6-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </header>
+    <label for="branch">Branch</label>
+    <div class="select"><select id="branch"></select></div>
+    <label for="target">Target branch</label>
+    <div class="select"><select id="target"></select></div>
+    <header>
+      <h3>Changed files</h3>
+      <!-- Stub for N3: how files are sorted is not decided yet, so this does nothing. -->
+      <button id="sort-stub" class="tool" type="button" disabled aria-label="Sort, comes later" title="Sort, comes later"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14m-4-4 4 4 4-4M16 19V5m-4 4 4-4 4 4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button id="view" class="tool" type="button"></button>
+    </header>
+    <div id="files" tabindex="0" aria-label="Changed files"></div>
+  </section>
+</aside>
+<main>
+  <div id="strip" aria-label="Diff panels"></div>
+  <footer id="footer" hidden>
+    <nav id="timeline" aria-label="Commits"></nav>
+    <h1 id="message"></h1>
+  </footer>
+  <p id="status" role="status" hidden><i></i><span id="status-text"></span></p>
+</main>
+<div id="tip" role="tooltip" hidden></div>
+</body>
+</html>

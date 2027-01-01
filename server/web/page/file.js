@@ -1,0 +1,207 @@
+// Draws one file, and plays its edits on the text.
+import { $, GLIDE, effects, el, move, spatial, spatialFast, still, stroke, wait } from './motion.js';
+
+// --- A box holds the words that an edit adds to or removes from one line ---
+const boxOf = (text, cls) => {
+  const box = el('span', 'box ' + cls), inner = el('span'), words = [];
+  let col = 0;
+  box.append(el('b'), inner);
+  for (const part of text.match(/\s+|\S+/g) || []) {
+    if (part.trim()) { const word = el('i', '', part); inner.append(word); words.push({ word, col }); }
+    else inner.append(part);
+    col += part.length;
+  }
+  return { box, words, length: text.length };
+};
+const setWidth = (node, chars) => {
+  const width = getComputedStyle(node).width;
+  node.style.width = chars + 'ch';
+  move(node, [{ width }, { width: chars + 'ch' }], spatialFast);
+};
+// Walks over the characters of several boxes, one box after another. Long edits go faster.
+const walk = (boxes, alive, step) => new Promise(done => {
+  const total = boxes.reduce((n, b) => n + b.length, 0), pace = Math.min(45, 2200 / total), begin = performance.now();
+  let shown = 0;
+  const frame = now => {
+    if (!alive()) return done();
+    const until = still.matches ? total : Math.min(total, Math.floor(Math.max(0, now - begin) / pace) + 1);
+    let first = 0;
+    for (const box of boxes) {
+      const from = Math.max(0, shown - first), to = Math.min(box.length, until - first);
+      if (to > from) step(box, from, to);
+      first += box.length;
+    }
+    shown = until;
+    shown < total ? requestAnimationFrame(frame) : done();
+  };
+  requestAnimationFrame(frame);
+});
+// Words glide down one by one, and the green box grows with them.
+const addStep = ({ box, words }, from, to) => {
+  setWidth(box, to);
+  for (const { word, col } of words) if (col >= from && col < to) {
+    word.style.opacity = 1;
+    move(word, [{ transform: GLIDE }, { transform: 'none' }], spatial);
+    move(word, [{ opacity: 0 }, { opacity: 1 }], effects);
+  }
+};
+// Words glide up one by one, and the red box shrinks with them.
+const deleteStep = ({ box, words, length }, from, to) => {
+  for (const { word, col } of words) if (col >= from && col < to) {
+    word.style.opacity = 0;
+    move(word, [{ transform: 'none' }, { transform: GLIDE }], spatial);
+    move(word, [{ opacity: 1 }, { opacity: 0 }], effects);
+  }
+  setWidth(box, length - to);
+};
+
+// --- Markers ---
+const icon = sign => `<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 6h9${sign === '+' ? 'M6 1.5v9' : ''}" ${stroke}/></svg>`;
+const tip = $('tip');
+export const hideTip = () => { tip.hidden = true; };
+const showTip = (marker, text) => {
+  tip.textContent = text.replace(/\n$/, '');
+  tip.hidden = false;
+  const m = marker.getBoundingClientRect(), t = tip.getBoundingClientRect();
+  tip.style.left = Math.max(8, Math.min(innerWidth - t.width - 8, m.left)) + 'px';
+  tip.style.top = (m.top - t.height - 3 > 0 ? m.top - t.height - 3 : m.bottom + 5) + 'px';
+};
+const markerOf = ({ sign, commit, when, text }, onion, go) => {
+  const spot = el('span', 'spot'), marker = el('button', 'marker ' + when);
+  marker.type = 'button';
+  marker.innerHTML = icon(sign);
+  marker.setAttribute('aria-label', when === 'now' ? `This commit deleted "${text}"`
+    : `Commit ${onion.history[commit].hash} ${sign === '+' ? 'adds' : 'deletes'} text here. Go to it.`);
+  if (when !== 'now') marker.onclick = () => go(commit);
+  if (text) {
+    marker.onmouseenter = marker.onfocus = () => showTip(marker, text);
+    marker.onmouseleave = marker.onblur = hideTip;
+  }
+  spot.append(marker);
+  return { spot, marker };
+};
+
+// --- Rows: a line number, the text, and room for a marker row above ---
+const rowOf = shut => {
+  const row = el('div', 'row' + (shut ? ' shut' : '')), num = el('div', 'num'), text = el('div', 'text');
+  num.append(el('b'));
+  row.append(num, text);
+  return Object.assign(row, { num, text });
+};
+const tidy = file => {
+  const rows = [...file.children].filter(r => !r.classList.contains('shut'));
+  rows.forEach((row, i) => {
+    row.classList.toggle('marks', !!row.querySelector('.marker:not(.wait)'));
+    // The empty text after the last line break is not a line.
+    row.num.firstChild.textContent = i === rows.length - 1 && !row.text.textContent ? '' : i + 1;
+  });
+};
+
+// --- Draw a file as it was before commit `now`, and return its edits, ready to play. `go` moves to another commit ---
+export const drawFile = (file, onion, name, now, alive, go) => {
+  const before = onion.textAt(name, onion.baseOf(now)), markers = onion.markersAt(name, now), plays = [];
+  let row = rowOf(), old = 0, at = 0;
+  file.replaceChildren(row);
+  const put = (m, target) => (m.whole ? target.num : target.text).append(markerOf(m, onion, go).spot);
+  const markersHere = () => { while (markers.length && markers[0].at <= at) put(markers.shift(), row); };
+  // Adds text that stays, in the longest runs without a line break or a marker in them.
+  const keep = text => {
+    for (let from = 0; from < text.length;) {
+      markersHere();
+      const line = text.indexOf('\n', from), marker = markers.length ? from + markers[0].at - at : Infinity;
+      const to = Math.min(line < 0 ? text.length : line, marker);
+      if (to > from) row.text.append(text.slice(from, to));
+      else file.append(row = rowOf());
+      at += Math.max(1, to - from);
+      from += Math.max(1, to - from);
+    }
+  };
+  for (const e of onion.placed(name, now)) {
+    keep(before.slice(old, e.at));
+    markersHere();
+    old = e.at + e.remove.length;
+    const gone = e.remove ? e.remove.split('\n') : [], come = e.add ? e.add.split('\n') : [];
+    if (e.whole) { gone.pop(); come.pop(); }
+    const here = row, dels = [], adds = [], closing = [], opening = [], waiting = [];
+    let pos = at;
+    const addPiece = (text, target, last) => {
+      const box = boxOf(text, 'ins'), end = pos + text.length;
+      while (markers.length && (markers[0].at < end || (markers[0].at === end && !last))) {
+        const m = markers.shift(), { spot, marker } = markerOf(m, onion, go);
+        marker.classList.add('wait');
+        waiting.push(marker);
+        if (m.whole) target.num.append(spot); else { spot.style.left = m.at - pos + 'ch'; box.box.append(spot); }
+      }
+      pos = end + 1;
+      target.text.append(box.box);
+      adds.push(box);
+    };
+    const delPiece = (text, target) => {
+      const box = boxOf(text, 'del');
+      box.box.style.width = text.length + 'ch';
+      target.text.append(box.box);
+      dels.push(box);
+    };
+    let deleted = null, tail = null, tailTo = null;
+    if (e.remove) {
+      deleted = markerOf({ sign: '-', when: 'now', text: e.remove });
+      deleted.marker.classList.add('wait');
+      (e.whole ? here.num : here.text).append(deleted.spot);
+    }
+    if (e.whole) {
+      for (const text of gone) { const r = rowOf(); here.before(r); delPiece(text, r); closing.push(r); }
+      for (const text of come) { const r = rowOf(true); here.before(r); addPiece(text, r); opening.push(r); }
+    } else {
+      // Line by line: the first removed line gives way to the first added line, and so on.
+      const rows = [here], count = Math.max(gone.length, come.length, 1);
+      for (let i = 0; i < count; i++) {
+        if (i) {
+          const isNew = i >= Math.max(gone.length, 1), r = rowOf(isNew);
+          rows.at(-1).after(r);
+          rows.push(r);
+          if (isNew) opening.push(r); else if (i >= Math.max(come.length, 1)) closing.push(r);
+        }
+        if (i < gone.length) delPiece(gone[i], rows[i]);
+        if (i < come.length) addPiece(come[i], rows[i], i === come.length - 1);
+      }
+      // The text after the edit starts on the last old line and ends up on the last new one.
+      row = rows[Math.max(gone.length, 1) - 1];
+      tailTo = rows[Math.max(come.length, 1) - 1];
+      if (row !== tailTo) { tail = el('span'); row.text.append(tail); }
+    }
+    at += e.add.length;
+    const moveTail = () => { if (tail) { while (tail.nextSibling) tailTo.text.append(tail.nextSibling); tail.remove(); tail = null; } };
+    const anchor = (dels[0] || adds[0]).box;
+    plays.push({ anchor, play: async () => {
+      if (dels.length) {
+        for (const { box, length } of dels) setWidth(box.firstChild, length);
+        await wait(450);
+        if (!alive()) return;
+        for (const { box } of dels) box.firstChild.style.width = '100%';
+        deleted.marker.classList.remove('wait');
+        move(deleted.marker, [{ transform: 'scale(0)' }, { transform: 'scale(1)' }], spatialFast);
+        tidy(file);
+        await wait(300);
+        await walk(dels, alive, deleteStep);
+        await wait(150);
+        if (!alive()) return;
+        for (const { box } of dels) box.remove();
+      }
+      moveTail();
+      for (const r of closing) r.classList.add('shut');
+      for (const r of opening) r.classList.remove('shut');
+      tidy(file);
+      if (closing.length) setTimeout(() => closing.forEach(r => r.remove()), still.matches ? 0 : 700);
+      if (opening.length || closing.length) await wait(220);
+      if (adds.length) await walk(adds, alive, addStep);
+      for (const m of waiting) m.classList.remove('wait');
+      if (alive()) tidy(file);
+      await wait(200);
+    } });
+  }
+  keep(before.slice(old));
+  at = Infinity;
+  markersHere();
+  tidy(file);
+  return plays;
+};

@@ -1,0 +1,68 @@
+// Connects the nav pane, the server and the review pane.
+import { $ } from './motion.js';
+import { createOnion } from './onion.js';
+import { events } from './stream.js';
+import * as explorer from './explorer.js';
+import * as pane from './pane.js';
+
+// In case I am just looking through the branches. The feedback is instant, but the heavy work waits.
+const GRACE = 2000;
+
+// --- What the UI says while there is nothing to review yet ---
+const say = (text, busy) => {
+  $('status-text').textContent = text;
+  $('status').hidden = !text;
+  $('status').classList.toggle('busy', !!busy);
+};
+const setLoading = on => document.body.classList.toggle('loading', on);
+
+let timer = 0, stream = new AbortController();
+const change = choice => {
+  setLoading(true);
+  say(`Loading ${choice.branch.name}`, true);
+  clearTimeout(timer);
+  stream.abort(); // whatever is still loading is not wanted any more
+  timer = setTimeout(() => load(choice), GRACE);
+};
+
+const load = async ({ branch, target }) => {
+  const { signal } = stream = new AbortController();
+  const onion = createOnion(), changed = [];
+  window.onionDiff = onion; // for the checks
+  const query = new URLSearchParams({ target: target.ref, branch: branch.ref });
+  const started = () => { setLoading(false); say(pane.isWaiting() ? `Loading ${branch.name}` : '', true); };
+  try {
+    for await (const event of events('/api/review?' + query, signal)) {
+      if (signal.aborted) return;
+      if (event.type === 'error') throw new Error(event.message);
+      onion.add(event);
+      if (event.type === 'commits') {
+        pane.open(onion);
+        explorer.showFiles(changed);
+      }
+      if (event.type === 'patch' && event.to === 'commit-ALL') {
+        changed.push(event.file);
+        explorer.showFiles(changed);
+        pane.showArrived(event.file);
+        started();
+      }
+    }
+    if (!onion.complete) throw new Error('The server stopped halfway');
+    pane.allArrived();
+    started();
+    if (onion.history.length === 1) say(`${branch.name} has no commits that ${target.name} doesn't have`);
+  } catch (problem) {
+    if (signal.aborted) return;
+    setLoading(false);
+    say(`Can't load ${branch.name}: ${problem.message}`);
+  }
+};
+$('strip').addEventListener('waiting', () => say('Loading the commits', true));
+
+try {
+  const response = await fetch('/api/branches');
+  if (!response.ok) throw new Error((await response.text()).trim());
+  explorer.showBranches(await response.json(), change);
+} catch (problem) {
+  say(`Can't list the branches: ${problem.message}`);
+}

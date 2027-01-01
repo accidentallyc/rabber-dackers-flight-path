@@ -1,0 +1,92 @@
+// Package web serves the page, and streams reviews to it.
+package web
+
+import (
+	"context"
+	"embed"
+	"encoding/json"
+	"io/fs"
+	"net"
+	"net/http"
+
+	"flightpath/git"
+	"flightpath/review"
+)
+
+//go:embed page
+var files embed.FS
+
+// Handler answers everything the page asks for.
+func Handler(repo git.Repo) http.Handler {
+	page, err := fs.Sub(files, "page")
+	if err != nil {
+		panic(err) // the page is part of the program, so this can't happen
+	}
+	mux := http.NewServeMux()
+	mux.Handle("GET /", http.FileServerFS(page))
+	mux.HandleFunc("GET /api/branches", func(w http.ResponseWriter, r *http.Request) { branches(w, r, repo) })
+	mux.HandleFunc("GET /api/review", func(w http.ResponseWriter, r *http.Request) { stream(w, r, repo) })
+	return localOnly(mux)
+}
+
+// localOnly refuses other host names. Without it, a website could point its own name at this computer and read the code.
+func localOnly(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		host, _, err := net.SplitHostPort(r.Host)
+		if err != nil {
+			host = r.Host
+		}
+		if host != "localhost" && host != "127.0.0.1" {
+			http.Error(w, "open this page at http://localhost", http.StatusForbidden)
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store") // so a new version of the page shows at once
+		next.ServeHTTP(w, r)
+	})
+}
+
+func branches(w http.ResponseWriter, r *http.Request, repo git.Repo) {
+	list, err := repo.BranchesStub(r.Context())
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(list)
+}
+
+type failure struct {
+	Type    string `json:"type"` // "error"
+	Message string `json:"message"`
+}
+
+// stream sends the events of a review, one JSON object on each line. It stops when the page goes away.
+func stream(w http.ResponseWriter, r *http.Request, repo git.Repo) {
+	target, branch := r.URL.Query().Get("target"), r.URL.Query().Get("branch")
+	if !known(r.Context(), repo, target) || !known(r.Context(), repo, branch) {
+		http.Error(w, "no such branch", http.StatusNotFound)
+		return
+	}
+	w.Header().Set("Content-Type", "application/x-ndjson")
+	lines, control := json.NewEncoder(w), http.NewResponseController(w)
+	send := func(event any) error {
+		if err := lines.Encode(event); err != nil {
+			return err
+		}
+		return control.Flush()
+	}
+	if err := review.Stream(r.Context(), repo, target, branch, send); err != nil && r.Context().Err() == nil {
+		send(failure{"error", err.Error()})
+	}
+}
+
+// known makes sure that only a branch from the list ever reaches a git command.
+func known(ctx context.Context, repo git.Repo, ref string) bool {
+	list, _ := repo.BranchesStub(ctx)
+	for _, b := range list {
+		if b.Ref == ref {
+			return true
+		}
+	}
+	return false
+}

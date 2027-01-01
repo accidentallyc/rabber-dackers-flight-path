@@ -1,0 +1,242 @@
+// The review pane: the diff panels, and the timeline below them.
+import { $, el, move, spatial, spatialFast, still, stroke } from './motion.js';
+import { drawFile, hideTip } from './file.js';
+
+const PIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16 9V4h1c.55 0 1-.45 1-1s-.45-1-1-1H7c-.55 0-1 .45-1 1s.45 1 1 1h1v5c0 1.66-1.34 3-3 3v2h5.97v7l1 1 1-1v-7H19v-2c-1.66 0-3-1.34-3-3z"/></svg>';
+const REPLAY = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3L19.5 9M19.5 4v5h-5" ${stroke}/></svg>`;
+const LEAST = 240; // the smallest width of a panel
+
+const strip = $('strip'), timeline = $('timeline');
+const panels = new Map(), widths = new Map();
+let onion = null, current = 0, wanted = 0, dots = [];
+
+// --- What the app does with the pane ---
+
+/** Starts on a new PR, at ALL. The panels appear while the patches arrive. */
+export const open = next => {
+  onion = next;
+  panels.forEach(panel => panel.run++); // stops what is still playing
+  panels.clear();
+  widths.clear();
+  strip.replaceChildren();
+  strip.scrollLeft = 0;
+  hideTip();
+  drawTimeline();
+  current = wanted = onion.ALL;
+  mark(current);
+};
+
+/** A file changed in the whole PR has arrived. */
+export const showArrived = name => {
+  if (current !== onion.ALL || panels.has(name)) return;
+  addPanel(name);
+};
+
+/** Every patch has arrived, so every commit can play now. */
+export const allArrived = () => { if (wanted !== current) go(wanted); };
+
+/** True while a commit is chosen that can't play yet, because its patches are still on their way. */
+export const isWaiting = () => !!onion && wanted !== current;
+
+// --- Diff panels: one for each file the commit changed, plus the pinned ones ---
+const shownPanels = () => onion ? onion.names.filter(name => panels.has(name)).map(name => panels.get(name)) : [];
+
+const panelOf = name => {
+  const node = el('section', 'panel'), bar = el('div', 'bar'), pin = el('button'), replay = el('button');
+  const title = el('h2'), note = el('small'), file = el('div', 'file');
+  const panel = { name, node, file, note, pinned: false, drawn: false, run: 0, plays: [], readyAt: 0 };
+  pin.type = replay.type = 'button';
+  pin.innerHTML = PIN;
+  replay.innerHTML = REPLAY;
+  pin.setAttribute('aria-label', 'Pin ' + name);
+  pin.setAttribute('aria-pressed', 'false');
+  replay.setAttribute('aria-label', 'Replay ' + name);
+  pin.onclick = () => {
+    panel.pinned = !panel.pinned;
+    pin.setAttribute('aria-pressed', panel.pinned);
+    move(pin.firstChild, [{ transform: 'translateY(-6px) rotate(-14deg)' }, { transform: 'none' }], spatialFast);
+  };
+  replay.onclick = () => {
+    move(replay.firstChild, [{ transform: 'rotate(-180deg)' }, { transform: 'none' }], spatial);
+    reset(panel);
+  };
+  file.tabIndex = 0;
+  file.setAttribute('aria-label', 'Diff of ' + name);
+  file.addEventListener('scroll', pump);
+  title.append(name, note);
+  bar.append(pin, replay);
+  node.append(bar, title, file);
+  return panel;
+};
+
+const addPanel = name => {
+  const panel = panelOf(name), last = shownPanels().at(-1);
+  panels.set(name, panel);
+  if (last) strip.append(dividerOf(last, panel));
+  strip.append(panel.node);
+  move(panel.node, [{ transform: 'translateX(60px)' }, { transform: 'none' }], spatial);
+  reset(panel);
+  sizeSoon();
+};
+
+// Back to before the current commit. The text is drawn once the panel is near the screen, so a big PR opens fast.
+const reset = panel => {
+  panel.run++;
+  panel.drawn = false;
+  panel.plays = [];
+  const note = el('small');
+  note.textContent = onion.hasNoText(panel.name, current) ? 'no text to show'
+    : onion.changed(panel.name, current) ? '' : 'not changed in this commit';
+  panel.note.replaceWith(note);
+  panel.note = note;
+  hideTip();
+  drawSoon();
+};
+const draw = panel => {
+  const id = panel.run;
+  panel.drawn = true;
+  if (onion.hasNoText(panel.name, current)) return panel.file.replaceChildren();
+  panel.plays = drawFile(panel.file, onion, panel.name, current, () => id === panel.run, go);
+  panel.readyAt = performance.now() + (still.matches ? 0 : 700);
+  setTimeout(pump, still.matches ? 0 : 720);
+};
+// The panels on screen are drawn at once. The ones next to it come after that, one in each frame, so nothing stutters.
+const drawNear = () => {
+  const s = strip.getBoundingClientRect();
+  const isWithin = (node, room) => {
+    const p = node.getBoundingClientRect();
+    return p.left < s.right + room && p.right > s.left - room;
+  };
+  const near = shownPanels().filter(panel => !panel.drawn && isWithin(panel.node, s.width));
+  if (!near.length) return;
+  const seen = near.filter(panel => isWithin(panel.node, 0)), now = seen.length ? seen : near.slice(0, 1);
+  for (const panel of now) panel.file.scrollTop = 0; // before drawing, because the browser has to lay out the page for it
+  now.forEach(draw);
+  if (near.length > now.length) drawSoon();
+};
+const onNextFrame = work => {
+  let planned = false;
+  return () => {
+    if (planned) return;
+    planned = true;
+    requestAnimationFrame(() => { planned = false; work(); });
+  };
+};
+const drawSoon = onNextFrame(drawNear);
+
+// A panel plays when more than 50% of it is on screen, and a patch in it when the patch itself is on screen.
+const overlap = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+const mostlyVisible = panel => {
+  const p = panel.node.getBoundingClientRect(), s = strip.getBoundingClientRect();
+  return overlap(p, s) / (p.width * p.height) > 0.5;
+};
+const onScreen = (panel, { anchor }) => {
+  const row = anchor.closest('.row'), r = row.getBoundingClientRect(), f = panel.file.getBoundingClientRect();
+  // The text sits at the bottom of its row. A new line is still shut, and opens down from there.
+  const top = row.classList.contains('shut') ? r.bottom : r.bottom - 22;
+  return top >= f.top - 1 && top <= f.bottom - 22;
+};
+// Patches on screen play one after another: left to right, then top to bottom.
+let playing = false;
+async function pump() {
+  if (playing) return;
+  playing = true;
+  for (;;) {
+    let next = null, from = null;
+    for (const panel of shownPanels()) {
+      if (!panel.plays.length || panel.readyAt > performance.now() || !mostlyVisible(panel)) continue;
+      next = panel.plays.find(p => onScreen(panel, p));
+      if (next) { from = panel; break; }
+    }
+    if (!next) break;
+    from.plays.splice(from.plays.indexOf(next), 1);
+    await next.play();
+  }
+  playing = false;
+}
+
+// Dividers trade width between the two panels beside them. Widths are shares of the strip.
+const size = () => {
+  const shown = shownPanels();
+  for (const { name, node } of shown) node.style.width = shown.length === 1 ? '100%'
+    : `max(${LEAST}px, calc(${(widths.get(name) || 0.5) * 100}% - 12px))`;
+};
+const sizeSoon = onNextFrame(size);
+const dividerOf = (left, right) => {
+  const divider = el('div', 'divider');
+  divider.tabIndex = 0;
+  divider.setAttribute('role', 'separator');
+  divider.setAttribute('aria-orientation', 'vertical');
+  divider.setAttribute('aria-label', `Resize ${left.name} and ${right.name}`);
+  const drag = by => {
+    const l = left.node.offsetWidth, r = right.node.offsetWidth, room = strip.clientWidth - 6;
+    by = Math.max(LEAST - l, Math.min(r - LEAST, by));
+    widths.set(left.name, (l + by + 12) / room);
+    widths.set(right.name, (r - by + 12) / room);
+    size();
+    pump();
+  };
+  divider.onpointerdown = e => { divider.setPointerCapture(e.pointerId); divider.x = e.clientX; e.preventDefault(); divider.focus({ focusVisible: false }); };
+  divider.onpointermove = e => {
+    if (!divider.hasPointerCapture(e.pointerId)) return;
+    const edge = left.node.getBoundingClientRect().right;
+    drag(e.clientX - divider.x);
+    divider.x += left.node.getBoundingClientRect().right - edge;
+  };
+  divider.onkeydown = e => { const by = { ArrowLeft: -32, ArrowRight: 32 }[e.key]; if (by) { e.preventDefault(); drag(by); } };
+  return divider;
+};
+// For now: the wheel scrolls right through the panels, or up and down inside the focused one.
+strip.addEventListener('wheel', e => {
+  if (e.ctrlKey || e.shiftKey || strip.scrollWidth <= strip.clientWidth + 1) return;
+  if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+  if (e.target.closest?.('.panel')?.contains(document.activeElement)) return;
+  e.preventDefault();
+  strip.scrollLeft += e.deltaY * (e.deltaMode === 1 ? 22 : 1);
+}, { passive: false });
+strip.addEventListener('scroll', () => { drawSoon(); pump(); });
+new ResizeObserver(() => { drawSoon(); pump(); }).observe(strip); // also when the nav pane opens or closes
+addEventListener('scroll', hideTip, true);
+
+// --- The timeline: one circle for each commit in the PR, then ALL ---
+const drawTimeline = () => {
+  const stops = [...onion.history.slice(1), { hash: 'ALL', letter: 'A', message: 'Every commit squashed into one' }];
+  dots = stops.map(({ hash, letter, message }, i) => {
+    const dot = el('button');
+    dot.type = 'button';
+    dot.setAttribute('aria-label', `${hash}: ${message}`);
+    dot.append(el('i', '', letter), el('span', '', hash));
+    dot.onclick = () => go(i + 1);
+    dot.message = message;
+    return dot;
+  });
+  timeline.replaceChildren(...dots);
+  $('footer').hidden = false;
+};
+const mark = commit => {
+  $('message').textContent = dots[commit - 1].message;
+  dots.forEach((dot, i) => i + 1 === commit ? dot.setAttribute('aria-current', 'step') : dot.removeAttribute('aria-current'));
+  const dot = dots[commit - 1];
+  timeline.scrollLeft = dot.offsetLeft - (timeline.clientWidth - dot.offsetWidth) / 2;
+  move(dot.firstChild, [{ transform: 'scale(.5)' }, { transform: 'scale(1)' }], spatialFast);
+};
+
+function go(commit) {
+  wanted = commit;
+  mark(commit);
+  // The markers need the patches of every commit. ALL has no markers, so it never waits.
+  if (commit !== onion.ALL && !onion.complete) return strip.dispatchEvent(new Event('waiting'));
+  current = commit;
+  const added = [];
+  for (const name of onion.names) {
+    const changed = onion.changed(name, commit), panel = panels.get(name);
+    if (changed && !panel) { panels.set(name, panelOf(name)); added.push(name); }
+    if (!changed && panel && !panel.pinned) { panel.run++; panels.delete(name); }
+  }
+  const shown = shownPanels();
+  strip.replaceChildren(...shown.flatMap((panel, i) => i ? [dividerOf(shown[i - 1], panel), panel.node] : [panel.node]));
+  strip.scrollLeft = 0;
+  size();
+  shown.forEach(reset);
+  for (const name of added) move(panels.get(name).node, [{ transform: 'translateX(60px)' }, { transform: 'none' }], spatial);
+}

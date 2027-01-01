@@ -10,6 +10,14 @@ Feature: Staged Review Pane
         And I can scroll the list
         And I see a send icon after the list
 
+    Scenario: Seeing the staged comments
+        Given I have staged the comment "typo" on "hello.txt"
+        And I have staged the comment "Sort these by name" on "docs/list.txt"
+        When I open the staged review pane
+        # Each item has the file name on top and the comment below it. A thin line separates the items
+        Then I see an item with the file name "hello.txt" and the comment "typo"
+        And I see an item with the file name "docs/list.txt" and the comment "Sort these by name"
+
     Scenario: Sending the review
         Given I have staged the comment "typo" on "hello.txt"
         And the staged review pane is open

@@ -1,6 +1,7 @@
 // The review pane: the diff panels, and the timeline below them.
 import { $, el, move, spatial, spatialFast, still, stroke } from './motion.js';
 import { drawFile, hideTip } from './file.js';
+import * as comments from './comments.js';
 
 const PIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16 9V4h1c.55 0 1-.45 1-1s-.45-1-1-1H7c-.55 0-1 .45-1 1s.45 1 1 1h1v5c0 1.66-1.34 3-3 3v2h5.97v7l1 1 1-1v-7H19v-2c-1.66 0-3-1.34-3-3z"/></svg>';
 const REPLAY = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3L19.5 9M19.5 4v5h-5" ${stroke}/></svg>`;
@@ -12,9 +13,10 @@ let onion = null, current = 0, wanted = 0, dots = [];
 
 // --- What the app does with the pane ---
 
-/** Starts on a new PR, at ALL. The panels appear while the patches arrive. */
-export const open = next => {
+/** Starts on a new PR, at ALL. The panels appear while the patches arrive. `refs` are its branch and target. */
+export const open = (next, refs) => {
   onion = next;
+  comments.open({ onion, ...refs });
   panels.forEach(panel => panel.run++); // stops what is still playing
   panels.clear();
   widths.clear();
@@ -66,6 +68,8 @@ const panelOf = name => {
   title.append(name, note);
   bar.append(pin, replay);
   node.append(bar, title, file);
+  file.panel = panel;
+  comments.attach(panel);
   return panel;
 };
 
@@ -95,8 +99,10 @@ const reset = panel => {
 const draw = panel => {
   const id = panel.run;
   panel.drawn = true;
-  if (onion.hasNoText(panel.name, current)) return panel.file.replaceChildren();
-  panel.plays = drawFile(panel.file, onion, panel.name, current, () => id === panel.run, go);
+  panel.commit = current;
+  if (onion.hasNoText(panel.name, current)) panel.file.replaceChildren();
+  else panel.plays = drawFile(panel.file, onion, panel.name, current, () => id === panel.run, go);
+  comments.showBoxes(panel);
   panel.readyAt = performance.now() + (still.matches ? 0 : 700);
   setTimeout(pump, still.matches ? 0 : 720);
 };

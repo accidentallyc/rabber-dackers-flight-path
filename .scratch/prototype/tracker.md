@@ -46,6 +46,7 @@ Each step: agree on the artifact, Claude makes it, we talk about it, then agree 
 - N6 - Open. Should pressing a file in the changed files do something? No scenario covers it, so nothing happens now.
 - H3 - Parked as major, [issue 6](https://github.com/accidentallyc/rabber-dackers-flight-path/issues/6). What a review shows when master was merged into the branch.
 - N7 - Later, [issue 5](https://github.com/accidentallyc/rabber-dackers-flight-path/issues/5). A panel stays blank until the panels before it have played.
+- PF1 - Undefined. A panel that comes back on screen after its content was unloaded: does it play again, or show its edits as played?
 - E1 - Todo, "Deal with it later". How should a huge rewritten block look? One test commit gave over 160,000 edits, and "I dont want like 10 markers being displayed".
 - N3 - Later, [issue 4](https://github.com/accidentallyc/rabber-dackers-flight-path/issues/4). Sorting the changed files.
 - N8 - Later, [issue 3](https://github.com/accidentallyc/rabber-dackers-flight-path/issues/3). Showing images and submodules in a diff panel.
@@ -63,5 +64,5 @@ Each step: agree on the artifact, Claude makes it, we talk about it, then agree 
 - `onion-diff.checks.mjs`: checks for that page, run with the `pr-browser-check` skill
 - `.scratch/prototype/git-word-diff.html`: git's word diff next to our patches
 - `.scratch/prototype/word-step`: a tested Go version of git plus our word step
-- Penpot file "Flight Path", Page 1: boards D and E (diff panels), F (ALL), G and G2 (nav pane). Boards A and B are the first drawings and are out of date
-- `doc/penpot/flight-path.json`: the drawings as JSON, for history, without boards A and B
+- Penpot file "Flight Path", Page 1: boards D and E (diff panels), F (ALL), G and G2 (nav pane).
+- `doc/penpot/flight-path.json`: the drawings as JSON, for history

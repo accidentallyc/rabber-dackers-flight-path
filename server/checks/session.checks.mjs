@@ -52,6 +52,7 @@ export default {
   'a hidden file has no panel on any commit': async ({ open, equal, shot }) => {
     const page = await open(FAST);
     await load(page, 'feature/one');
+    await page.getByRole('button', { name: 'Replay docs/list.txt', exact: true }).waitFor(); // it has played
     equal(await page.locator('.panel').first().locator('.bar button').evaluateAll(all => all.map(b => b.ariaLabel)), ['Pin docs/list.txt', 'Hide docs/list.txt', 'Replay docs/list.txt'], 'tools');
     await shot(page, 'hide-button');
     await press(page, 'Hide docs/notes.txt'); // between two others

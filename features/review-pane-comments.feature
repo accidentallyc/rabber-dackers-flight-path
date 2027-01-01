@@ -41,6 +41,21 @@ Feature: Review Pane's Onion Diff Feature
             # It shows which lines are included in the comment
             And a line runs from the message icon down to line 4, with a circle at its end
 
+    Rule: You can comment on the whole PR
+
+        Scenario: Opening the message box for a general comment
+            Given a branch has loaded
+            Then I see a message icon at the bottom right of the review pane, in line with the commit timeline
+            When I click the message icon
+            # The same message box as for a whole file, but it floats. It is 420px wide, or as wide as fits on a small screen
+            Then the message box floats above the message icon
+
+        @flight-review:off
+        Scenario: Submitting a general comment
+            Given I wrote "Nice work" in the message box above the timeline's message icon
+            When I press "Submit comment"
+            Then "Nice work" goes to GitHub as a general comment on the PR, not tied to a file
+
     Rule: The message box is the same for every comment, however I opened it
 
         @flight-review:off

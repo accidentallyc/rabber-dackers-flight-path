@@ -1,5 +1,5 @@
 // Checks for the page of the server, on the repository from fixture.mjs. How to run them is in ../readme.md.
-import { choose, entries, go, load, panels, plays, scrollTo, selected } from './helpers.mjs';
+import { choose, entries, go, load, panelOf, panels, plays, press, scrollTo, selected, text } from './helpers.mjs';
 
 const FAST = { reducedMotion: 'reduce' };
 
@@ -177,5 +177,47 @@ export default {
     await page.locator('[aria-label="Pin docs/list.txt"]').click();
     await go(page, 1);
     equal(await panels(page), ['docs/list.txt', 'hello.txt'], 'panels on the first commit');
+  },
+  'a panel has one button, to play, pause or replay it': async ({ open, ok, equal, shot }) => {
+    const FIRST = 'docs/list.txt', SECOND = 'docs/notes.txt';
+    const page = await open();
+    const shows = (tool, name) => page.getByRole('button', { name: `${tool} ${name}`, exact: true }).waitFor({ timeout: 8000 }).then(() => ok(true), () => ok(false, `no ${tool} button on ${name}`));
+    // Everything that moves: the boxes, and how far each animation is.
+    const look = name => panelOf(page, name).locator('.file').evaluate(f => f.innerHTML + f.getAnimations({ subtree: true }).map(a => a.currentTime));
+    const end = name => page.evaluate(name => onionDiff.textAt(name, onionDiff.ALL), name);
+    await load(page, 'feature/one');
+    await go(page, 6); // plays ALL from the start
+    await shows('Pause', FIRST);
+    await shows('Play', SECOND);
+    await shot(page, 'play-pause');
+
+    await press(page, 'Play ' + SECOND);
+    await shows('Pause', SECOND);
+    await shows('Pause', FIRST); // it keeps playing
+
+    await page.waitForTimeout(900); // halfway through the first edit
+    await press(page, 'Pause ' + FIRST);
+    await shows('Play', FIRST);
+    await page.waitForTimeout(1500); // the part that it is in finishes first
+    const before = await look(FIRST);
+    ok(await plays(page, SECOND, await end(SECOND).then(t => t.replace('this one waits until you scroll down to it\n', ''))), SECOND + ' does not play while the other is paused');
+    await shows('Replay', SECOND);
+    equal(await look(FIRST), before, 'the paused panel');
+    ok(await text(page, FIRST) !== await end(FIRST), 'it was paused too late to tell anything');
+
+    await press(page, 'Play ' + FIRST);
+    ok(await plays(page, FIRST, await end(FIRST), 8000), FIRST + ' does not go on');
+    await shows('Replay', FIRST);
+    await press(page, 'Replay ' + FIRST);
+    await shows('Pause', FIRST);
+    ok((await text(page, FIRST)).includes('red apples'), 'it does not start over');
+    ok(await plays(page, FIRST, await end(FIRST), 12000), FIRST + ' ends on the wrong text after a replay');
+  },
+  'the next panel gets its turn when one is paused': async ({ open, ok }) => {
+    const page = await open();
+    await load(page, 'feature/one');
+    await go(page, 6);
+    await press(page, 'Pause docs/list.txt');
+    await page.getByRole('button', { name: 'Pause docs/notes.txt', exact: true }).waitFor({ timeout: 2000 }).catch(() => ok(false, 'docs/notes.txt does not start'));
   },
 };

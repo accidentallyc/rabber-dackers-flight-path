@@ -1,25 +1,6 @@
 // Checks for the page of the server, on the repository from fixture.mjs. How to run them is in ../readme.md.
-const choose = (page, name, side = 'branch') => page.selectOption('#' + side, { label: name });
-const load = async (page, name) => {
-  await page.waitForFunction(() => document.querySelectorAll('#branch option').length > 1);
-  await choose(page, name);
-  await page.waitForFunction(() => window.onionDiff?.complete, null, { timeout: 15000 });
-};
-const go = (page, i) => page.locator('#timeline button').nth(i - 1).click();
-const panels = page => page.locator('.panel h2').evaluateAll(all => all.map(h => h.firstChild.data));
-const entries = page => page.locator('#files .entry:visible').allTextContents();
-const selected = page => page.locator('#timeline [aria-current] span').textContent();
-// The text that is really on screen, with the edits as far as they have played.
-const text = (page, name) => page.evaluate(name => {
-  const panel = [...document.querySelectorAll('.panel')].find(p => p.querySelector('h2').firstChild.data === name);
-  const part = c => c.nodeType === 3 ? c.data : c.matches('.box') && parseFloat(c.style.width) > 0 ? c.querySelector(':scope > span:not(.spot)').textContent : '';
-  return panel && [...panel.querySelectorAll('.row:not(.shut)')].map(r => [...r.text.childNodes].map(part).join('')).join('\n');
-}, name);
-const plays = async (page, name, want, ms = 20000) => {
-  for (const end = Date.now() + ms; Date.now() < end; await page.waitForTimeout(100)) if (await text(page, name) === want) return true;
-  return false;
-};
-const scrollTo = (page, name) => page.locator('.panel', { has: page.locator(`h2:text("${name}")`) }).evaluate(p => p.scrollIntoView());
+import { choose, entries, go, load, panels, plays, scrollTo, selected } from './helpers.mjs';
+
 const FAST = { reducedMotion: 'reduce' };
 
 export default {

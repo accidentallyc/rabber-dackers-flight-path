@@ -193,11 +193,8 @@ export default {
 
     await press(page, 'Play ' + SECOND);
     await shows('Pause', SECOND);
-    await shows('Pause', FIRST); // it keeps playing
+    await shows('Play', FIRST); // it pauses
 
-    await page.waitForTimeout(900); // halfway through the first edit
-    await press(page, 'Pause ' + FIRST);
-    await shows('Play', FIRST);
     await page.waitForTimeout(1500); // the part that it is in finishes first
     const before = await look(FIRST);
     ok(await plays(page, SECOND, await end(SECOND).then(t => t.replace('this one waits until you scroll down to it\n', ''))), SECOND + ' does not play while the other is paused');
@@ -212,6 +209,26 @@ export default {
     await shows('Pause', FIRST);
     ok((await text(page, FIRST)).includes('red apples'), 'it does not start over');
     ok(await plays(page, FIRST, await end(FIRST), 12000), FIRST + ' ends on the wrong text after a replay');
+  },
+  'playing a paused panel, or replaying one, pauses the one that plays': async ({ open, ok }) => {
+    const FIRST = 'docs/list.txt', SECOND = 'docs/notes.txt';
+    const page = await open();
+    const shows = (tool, name) => page.getByRole('button', { name: `${tool} ${name}`, exact: true }).waitFor({ timeout: 8000 }).catch(() => ok(false, `no ${tool} button on ${name}`));
+    await load(page, 'feature/one');
+    await go(page, 6);
+    await shows('Pause', FIRST);
+    await press(page, 'Play ' + SECOND);
+    await shows('Pause', SECOND);
+    await press(page, 'Play ' + FIRST);
+    await shows('Pause', FIRST);
+    await shows('Play', SECOND);
+    await shows('Replay', FIRST);
+    await press(page, 'Play ' + SECOND);
+    await shows('Pause', SECOND);
+    await press(page, 'Replay ' + FIRST);
+    await shows('Play', SECOND);
+    await shows('Pause', FIRST);
+    await shows('Play', SECOND); // it waits for me, also when the other one starts
   },
   'the next panel gets its turn when one is paused': async ({ open, ok }) => {
     const page = await open();

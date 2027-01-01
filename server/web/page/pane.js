@@ -184,17 +184,20 @@ const onScreen = (panel, { anchor }) => {
 };
 // Patches on screen play one after another: left to right, then top to bottom.
 // A panel that you play yourself doesn't wait for the others, and a paused one doesn't hold them up.
+const isPlaying = panel => panel.busy && !panel.paused;
+// You pressed play or replay, but its text is still on its way. The others leave it its turn.
+const isStarting = panel => panel.skipsQueue && !panel.paused && panel.readyAt > performance.now();
 function pump() {
-  let isTaken = shown.some(panel => panel.busy && !panel.paused && !panel.skipsQueue);
+  let isTaken = shown.some(panel => isPlaying(panel) || isStarting(panel));
   for (const panel of shown) {
     if (panel.readyAt > performance.now()) continue;
     const next = panel.busy ? null : panel.plays.find(p => onScreen(panel, p));
     if (next && !panel.paused && (panel.skipsQueue || (!isTaken && mostlyVisible(panel)))) {
-      isTaken ||= !panel.skipsQueue;
+      isTaken = true;
       play(panel, next);
     }
     // Patches further down play when you scroll to them, so they don't count as waiting.
-    showTool(panel, panel.busy && !panel.paused ? 'Pause' : panel.busy || next ? 'Play' : 'Replay');
+    showTool(panel, isPlaying(panel) ? 'Pause' : panel.busy || next ? 'Play' : 'Replay');
   }
 }
 const play = async (panel, patch) => {
@@ -211,8 +214,13 @@ const play = async (panel, patch) => {
 };
 
 // --- The button that plays, pauses or replays a panel. It shows what pressing it does ---
+// Playing one panel pauses the one that plays. Replaying counts as playing, that part is Claude's pick.
+const pauseOthers = panel => {
+  for (const other of shown) if (other !== panel && (isPlaying(other) || isStarting(other))) other.paused = true;
+};
 const tools = {
   Play: { icon: PLAY, press: panel => {
+    pauseOthers(panel);
     panel.skipsQueue = true;
     panel.paused = false;
     panel.goOn?.();
@@ -225,8 +233,10 @@ const tools = {
   } },
   Replay: { icon: REPLAY, press: panel => {
     move(panel.player.firstChild, [{ transform: 'rotate(-180deg)' }, { transform: 'none' }], spatial);
+    pauseOthers(panel);
     reset(panel);
     panel.skipsQueue = true;
+    pump();
   } },
 };
 const showTool = (panel, tool) => {

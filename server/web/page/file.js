@@ -98,10 +98,12 @@ const tidy = file => {
 };
 
 // --- Draw a file as it was before commit `now`, and return its edits, ready to play. `go` moves to another commit ---
-export const drawFile = (file, onion, name, now, alive, go) => {
+export const drawFile = (scroller, onion, name, now, alive, go) => {
   const before = onion.textAt(name, onion.baseOf(now)), markers = onion.markersAt(name, now), plays = [];
+  const file = el('div', 'rows');
   let row = rowOf(), old = 0, at = 0;
-  file.replaceChildren(row);
+  file.append(row);
+  scroller.replaceChildren(file);
   const put = (m, target) => (m.whole ? target.num : target.text).append(markerOf(m, onion, go).spot);
   const markersHere = () => { while (markers.length && markers[0].at <= at) put(markers.shift(), row); };
   // Adds text that stays, in the longest runs without a line break or a marker in them.

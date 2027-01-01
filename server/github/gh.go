@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"net/url"
 	"os"
 	"os/exec"
 	"strings"
@@ -21,30 +23,59 @@ const patience = 30 * time.Second // for one call
 func (g Gh) Call(ctx context.Context, method, path string, body, answer any) error {
 	ctx, stop := context.WithTimeout(ctx, patience)
 	defer stop()
-	args := []string{"api", "--method", method}
-	var in, out, problem bytes.Buffer
+	host, repo, err := g.repository(ctx)
+	if err != nil {
+		return err
+	}
+	// "gh api" goes to github.com unless it is told otherwise, even when the repository is on the GitHub of a company.
+	args := []string{"api", "--hostname", host, "--method", method}
+	var in bytes.Buffer
 	if body != nil {
 		if err := json.NewEncoder(&in).Encode(body); err != nil {
 			return err
 		}
 		args = append(args, "--input", "-")
 	}
-	cmd := exec.CommandContext(ctx, "gh", append(args, path)...)
-	cmd.Dir = g.Folder // gh fills in {owner} and {repo} from here
+	out, err := g.run(ctx, &in, "GH_REPO="+host+"/"+repo, append(args, path)...) // gh fills in {owner} and {repo} from GH_REPO
+	if err != nil || answer == nil {
+		return err
+	}
+	return json.Unmarshal(out, answer)
+}
+
+// repository asks gh which repository the folder belongs to, such as "github.com" and "me/app". It is asked each time,
+// so a comment never goes to where the folder belonged before.
+func (g Gh) repository(ctx context.Context) (host, repo string, err error) {
+	out, err := g.run(ctx, nil, "", "browse", "--no-browser") // it prints the address of the repository
+	if err != nil {
+		return "", "", err
+	}
+	address, err := url.Parse(strings.TrimSpace(string(out)))
+	if err != nil || address.Host == "" || strings.Count(address.Path, "/") != 2 {
+		return "", "", fmt.Errorf("gh does not say which repository this is, only %q", out)
+	}
+	return address.Host, strings.TrimPrefix(address.Path, "/"), nil
+}
+
+func (g Gh) run(ctx context.Context, in io.Reader, setting string, args ...string) ([]byte, error) {
+	var out, problem bytes.Buffer
+	cmd := exec.CommandContext(ctx, "gh", args...)
+	cmd.Dir = g.Folder
 	cmd.Env = append(os.Environ(), "GH_PROMPT_DISABLED=1", "NO_COLOR=1")
-	cmd.Stdin, cmd.Stdout, cmd.Stderr = &in, &out, &problem
+	if setting != "" {
+		cmd.Env = append(cmd.Env, setting)
+	}
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = in, &out, &problem
 	err := cmd.Run()
 	switch {
 	case errors.Is(err, exec.ErrNotFound):
-		return errors.New("gh is not installed, get it from https://cli.github.com")
+		return nil, errors.New("gh is not installed, get it from https://cli.github.com")
 	case ctx.Err() != nil:
-		return fmt.Errorf("GitHub gave no answer within %v, so look on GitHub if it arrived", patience)
+		return nil, fmt.Errorf("GitHub gave no answer within %v, so look on GitHub if it arrived", patience)
 	case err != nil:
-		return explain(err, out.Bytes(), problem.String())
-	case answer == nil:
-		return nil
+		return nil, explain(err, out.Bytes(), problem.String())
 	}
-	return json.Unmarshal(out.Bytes(), answer)
+	return out.Bytes(), nil
 }
 
 // explain uses the words of GitHub. They are in the answer, and gh itself only says something like "Validation Failed".

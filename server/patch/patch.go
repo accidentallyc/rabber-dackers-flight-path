@@ -37,7 +37,15 @@ const CommitMark = "\x00"
 // Read reads a git diff while git is still writing it, and emits each file as soon as it is complete.
 // The diff needs -U0, or only a few lines of context, and --no-renames.
 func Read(diff io.Reader, emit func(File) error) error {
-	r := reader{emit: emit}
+	return read(diff, reader{emit: emit})
+}
+
+// ReadNames reads the same diff, but leaves the edits out. So it doesn't compare any words, which takes the most time.
+func ReadNames(diff io.Reader, emit func(File) error) error {
+	return read(diff, reader{emit: emit, namesOnly: true})
+}
+
+func read(diff io.Reader, r reader) error {
 	in := bufio.NewReaderSize(diff, 1<<16)
 	for {
 		line, err := in.ReadString('\n')
@@ -57,9 +65,10 @@ func Read(diff io.Reader, emit func(File) error) error {
 
 // reader remembers where in the diff it is.
 type reader struct {
-	emit   func(File) error
-	commit string
-	file   *File
+	emit      func(File) error
+	namesOnly bool
+	commit    string
+	file      *File
 
 	// The changed part that is being read: its text on both sides, and the line where it starts.
 	from, to strings.Builder
@@ -125,7 +134,7 @@ func (r *reader) line(l string) error {
 func (r *reader) endPart() error {
 	defer r.from.Reset()
 	defer r.to.Reset()
-	if r.file == nil || r.file.NoText || r.from.Len()+r.to.Len() == 0 {
+	if r.file == nil || r.file.NoText || r.namesOnly || r.from.Len()+r.to.Len() == 0 {
 		return nil
 	}
 	edits, err := editsOf(r.from.String(), r.to.String(), r.start)

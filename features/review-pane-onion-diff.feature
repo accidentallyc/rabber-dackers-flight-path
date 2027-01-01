@@ -89,7 +89,7 @@ Feature: Review Pane's Onion Diff Feature
             # What this is implies is that the future-patch is not always the next
             Then It updates the tracker to the next commit that contains the future-patch
 
-    Rule: A commit shows a diff panel for every file it changed
+    Rule: A commit shows a diff panel for every file it changed, unless the file is hidden
 
         Background:
             Given I have a PR with these commits

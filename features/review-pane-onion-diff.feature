@@ -124,6 +124,14 @@ Feature: Review Pane's Onion Diff Feature
             Then the diff panel for "hello.txt" is on the left
             And the diff panel for "goodbye.txt" is to the right of it
 
+    Rule: I can hide files
+
+        Background:
+            Given I have a PR with these commits
+                | commit | changed files          |
+                | aaa1   | hello.txt, goodbye.txt |
+                | bbb2   | goodbye.txt            |
+
         Scenario: The hide button
             When I am on commit "aaa1"
             Then I see a hide button to the right of the pin toggle on the diff panel for "goodbye.txt"

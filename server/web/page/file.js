@@ -101,9 +101,12 @@ const tidy = file => {
   });
 };
 
-// --- Draw a file as it was before commit `now`, and return its edits, ready to play. `go` moves to another commit ---
-export const drawFile = (scroller, onion, name, now, alive, go) => {
-  const before = onion.textAt(name, onion.baseOf(now)), markers = onion.markersAt(name, now), plays = [];
+/**
+ * Draws a file as it was before commit `now`, and returns its edits, ready to play. `go` moves to another commit.
+ * The edits with their number in `played` have played before, so they are drawn the way that they end.
+ */
+export const drawFile = (scroller, { onion, content, now, played, alive, go }) => {
+  const before = content.textAt(content.baseOf(now)), markers = content.markersAt(now), plays = [], finishes = [];
   const file = el('div', 'rows');
   let row = rowOf(), old = 0, at = 0;
   file.append(row);
@@ -122,7 +125,7 @@ export const drawFile = (scroller, onion, name, now, alive, go) => {
       from += Math.max(1, to - from);
     }
   };
-  for (const e of onion.placed(name, now)) {
+  for (const [number, e] of content.placed(now).entries()) {
     keep(before.slice(old, e.at));
     markersHere();
     old = e.at + e.remove.length;
@@ -179,8 +182,22 @@ export const drawFile = (scroller, onion, name, now, alive, go) => {
     const moveTail = () => { if (tail) { while (tail.nextSibling) tailTo.text.append(tail.nextSibling); tail.remove(); tail = null; } };
     const anchor = (dels[0] || adds[0]).box;
     for (const r of closing) r.going = true;
+    if (played.has(number)) {
+      finishes.push(() => {
+        for (const { box } of dels) box.remove();
+        moveTail();
+        for (const r of closing) r.remove();
+        for (const r of opening) r.classList.remove('shut');
+        for (const { box, words, length } of adds) {
+          box.style.width = length + 'ch';
+          for (const { word } of words) word.style.opacity = 1;
+        }
+        for (const marker of [...deleted ? [deleted.marker] : [], ...waiting]) marker.classList.remove('wait');
+      });
+      continue;
+    }
     // Each `yield` ends a part of the animation. A pause waits for the end of the part that is playing.
-    plays.push({ anchor, play: async function* () {
+    plays.push({ number, anchor, play: async function* () {
       if (dels.length) {
         for (const { box, length } of dels) setWidth(box.firstChild, length);
         await wait(450);
@@ -214,6 +231,7 @@ export const drawFile = (scroller, onion, name, now, alive, go) => {
   keep(before.slice(old));
   at = Infinity;
   markersHere();
+  for (const finish of finishes) finish(); // at the end, because the text after an edit can move along with it
   // Room for the message icon left of a long line number.
   file.style.setProperty('--more', Math.max(0, String(file.children.length).length - 2) + 'ch');
   tidy(file);

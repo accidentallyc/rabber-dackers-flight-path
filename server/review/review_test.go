@@ -2,6 +2,7 @@ package review
 
 import (
 	"context"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -12,6 +13,7 @@ import (
 )
 
 // repo makes a git repository from steps: "branch x", "checkout x", "merge x", or "write file=text" which also commits.
+// "index file=text" does the same without making the file, for names that not every system can have.
 func repo(t *testing.T, steps ...string) git.Repo {
 	t.Helper()
 	dir := t.TempDir()
@@ -27,11 +29,24 @@ func repo(t *testing.T, steps ...string) git.Repo {
 		switch do {
 		case "write":
 			name, text, _ := strings.Cut(what, "=")
+			if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, name)), 0o755); err != nil {
+				t.Fatal(err)
+			}
 			if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644); err != nil {
 				t.Fatal(err)
 			}
 			run("add", "-A")
 			run("commit", "-qm", strings.ReplaceAll(what, "\x00", "0"))
+		case "index":
+			name, text, _ := strings.Cut(what, "=")
+			save := exec.Command("git", "-C", dir, "hash-object", "-w", "--stdin")
+			save.Stdin = strings.NewReader(text)
+			blob, err := save.Output()
+			if err != nil {
+				t.Fatal(err)
+			}
+			run("update-index", "--add", "--cacheinfo", "100644,"+strings.TrimSpace(string(blob))+","+name)
+			run("commit", "-qm", text)
 		case "delete":
 			run("rm", "-q", what)
 			run("commit", "-qm", step)
@@ -46,30 +61,72 @@ func repo(t *testing.T, steps ...string) git.Repo {
 	return git.Repo{Folder: dir}
 }
 
-// events gives every event of the review of feature against master, as short lines.
+// contentOf gives the text at commit-BASE and every patch of a file, by the hash that it goes to.
+func contentOf(t *testing.T, r git.Repo, base, tip, file string) (text string, patches map[string]Patch) {
+	t.Helper()
+	patches = map[string]Patch{}
+	for _, onAll := range []bool{true, false} {
+		done := false
+		err := Content(context.Background(), r, base, tip, file, onAll, func(event any) error {
+			switch e := event.(type) {
+			case Text:
+				text = e.Text
+			case Patch:
+				if (e.To == All) != onAll {
+					t.Errorf("%s: the patch to %s is in the wrong content", file, e.To)
+				}
+				patches[e.To] = e
+			case Done:
+				done = true
+			}
+			return nil
+		})
+		if err != nil || !done {
+			t.Fatal(file, done, err)
+		}
+	}
+	return text, patches
+}
+
+// events gives every event of the review of feature against master, as short lines. The content is filled in where its
+// file or change is, and every patch has to have a change.
 func events(t *testing.T, r git.Repo) string {
 	t.Helper()
 	var lines []string
 	names := map[string]string{Base: Base, All: All}
+	var base, tip string
+	patches := map[string]map[string]Patch{}
 	err := Stream(context.Background(), r, "refs/heads/master", "refs/heads/feature", func(event any) error {
 		switch e := event.(type) {
 		case Commits:
+			base = e.Base
 			for _, c := range e.Commits {
-				names[c.Hash] = c.Message
+				names[c.Hash], tip = c.Message, c.Hash
 				lines = append(lines, "commit "+c.Message)
 			}
-		case Text:
-			lines = append(lines, "text "+e.File+"="+e.Text)
-		case Patch:
+		case File:
+			var text string
+			exact, err := url.QueryUnescape(e.Query)
+			if err != nil {
+				t.Error(err)
+			}
+			text, patches[e.File] = contentOf(t, r, base, tip, exact)
+			lines = append(lines, "text "+e.File+"="+text)
+		case Change:
+			p, found := patches[e.File][e.To]
+			if !found || p.NoText != e.NoText || (p.After != nil) != e.IsTextAfter {
+				t.Errorf("the change of %s to %s does not fit its patch: %v %v", e.File, names[e.To], e, p)
+			}
+			delete(patches[e.File], e.To)
 			var edits []string
-			for _, x := range e.Edits {
+			for _, x := range p.Edits {
 				edits = append(edits, x.Remove+">"+x.Add)
 			}
-			if e.NoText {
+			if p.NoText {
 				edits = append(edits, "no text")
 			}
-			if e.After != nil {
-				edits = append(edits, "after="+*e.After)
+			if p.After != nil {
+				edits = append(edits, "after="+*p.After)
 			}
 			lines = append(lines, "patch "+names[e.From]+".."+names[e.To]+" "+e.File+" "+strings.Join(edits, ","))
 		case Done:
@@ -79,6 +136,11 @@ func events(t *testing.T, r git.Repo) string {
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+	for file, left := range patches {
+		if len(left) > 0 {
+			t.Errorf("%s has patches without a change: %v", file, left)
+		}
 	}
 	return strings.ReplaceAll(strings.Join(lines, "\n"), "\n\n", "\n")
 }
@@ -162,6 +224,42 @@ func TestALineBreakInAFileName(t *testing.T) {
 		"patch new na me=3..z=4 z >4", "done")
 }
 
+func TestANameThatIsNotUTF8StillShowsItsCode(t *testing.T) {
+	t.Parallel()
+	check(t, repo(t, "write a=1", "branch feature", "index caf\xe9=2", "index caf\xe8=3"),
+		"commit 2", "commit 3",
+		`text caf\xe8=`, `patch commit-BASE..commit-ALL caf\xe8 >3`, `text caf\xe9=`, `patch commit-BASE..commit-ALL caf\xe9 >2`,
+		`patch commit-BASE..2 caf\xe9 >2`, `patch 2..3 caf\xe8 >3`, "done")
+}
+
+func TestTwoNamesThatLookTheSameAreRefused(t *testing.T) {
+	t.Parallel()
+	r := repo(t, "write a=1", "branch feature", "index caf\xe9=2", `index caf\xe9=3`)
+	err := Stream(context.Background(), r, "refs/heads/master", "refs/heads/feature", func(any) error { return nil })
+	if err == nil || !strings.Contains(err.Error(), `looks like caf\xe9`) {
+		t.Error(err)
+	}
+}
+
+func TestAFolderTakesThePlaceOfAFile(t *testing.T) {
+	t.Parallel()
+	r := repo(t, "write a=1", "branch feature", "delete a", "write a/b=2")
+	check(t, r,
+		"commit delete a", "commit a/b=2",
+		"text a=1", "patch commit-BASE..commit-ALL a 1>", "text a/b=", "patch commit-BASE..commit-ALL a/b >2",
+		"patch commit-BASE..delete a a 1>", "patch delete a..a/b=2 a/b >2", "done")
+}
+
+// Without care, git reads a * in the name of a file as "any file".
+func TestAStarInAFileNameIsOnlyAStar(t *testing.T) {
+	t.Parallel()
+	r := repo(t, "write ab=1", "branch feature", "write a*=2", "write ab=3")
+	check(t, r,
+		"commit a*=2", "commit ab=3",
+		"text a*=", "patch commit-BASE..commit-ALL a* >2", "text ab=1", "patch commit-BASE..commit-ALL ab 1>3",
+		"patch commit-BASE..a*=2 a* >2", "patch a*=2..ab=3 ab 1>3", "done")
+}
+
 // The branch is checked out here, because git reads .gitattributes from the files that are checked out.
 func TestGitattributesCanNotHideAFile(t *testing.T) {
 	t.Parallel()
@@ -189,7 +287,9 @@ func TestThisRepository(t *testing.T) {
 	if refs["master"] == "" || refs["feature/prototype"] == "" {
 		t.Skip("the branches are not here")
 	}
-	texts, patches := map[string]string{}, 0
+	patches, base := 0, ""
+	files := map[string]bool{}
+	tip := ""
 	after, err := r.Texts(context.Background())
 	if err != nil {
 		t.Fatal(err)
@@ -197,22 +297,37 @@ func TestThisRepository(t *testing.T) {
 	defer after.Close()
 	err = Stream(context.Background(), r, refs["master"], refs["feature/prototype"], func(event any) error {
 		switch e := event.(type) {
-		case Text:
-			texts[e.File] = e.Text
-		case Patch:
-			if e.To == All {
-				return nil
-			}
-			patches++
-			texts[e.File] = play(texts[e.File], e)
-			if want, _, err := after.At(e.To, e.File); err != nil || texts[e.File] != want {
-				t.Errorf("%s at %s is wrong", e.File, e.To)
-			}
+		case Commits:
+			base, tip = e.Base, e.Commits[len(e.Commits)-1].Hash
+		case File:
+			files[e.File] = true
 		}
 		return nil
 	})
-	if err != nil || patches == 0 {
-		t.Fatal(patches, err)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for file := range files {
+		text := ""
+		err := Content(context.Background(), r, base, tip, file, false, func(event any) error {
+			switch e := event.(type) {
+			case Text:
+				text = e.Text
+			case Patch:
+				patches++
+				text = play(text, e)
+				if want, _, err := after.At(e.To, file); err != nil || text != want {
+					t.Errorf("%s at %s is wrong", file, e.To)
+				}
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if patches == 0 {
+		t.Fatal("no patches")
 	}
 	t.Log(patches, "patches give the right text")
 }

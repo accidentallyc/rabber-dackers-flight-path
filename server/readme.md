@@ -50,11 +50,11 @@ Windows: the same, but the last line is `go build -o flight-path.exe .`
 
    The port is a random open one, so you can review several repositories at once: start one server for each, in its own terminal. For the same address every time, choose the port with `./flight-path -port 4500 <repo folder>`.
 
-4. To comment, press the message icon of a file, or the one beside a line number. The branch needs an open PR on GitHub.
+4. To comment, press the message icon of a file, or the one beside a line number. For a comment on the whole PR, press the one beside the timeline. The branch needs an open PR on GitHub.
 
 Staged comments only live in the open page. They are gone when you reload or close it before sending.
 
-Press Ctrl+C in the terminal to stop it. After you fetch again, press the refresh button beside ALL.
+Keep it running while you review, because the page only loads the content of a file while its panel is on screen. Press Ctrl+C in the terminal to stop it. After you fetch again, press the refresh button beside ALL.
 
 ## When something is wrong
 
@@ -62,6 +62,7 @@ Press Ctrl+C in the terminal to stop it. After you fetch again, press the refres
 - **`not a git repository`**: give it the folder of a repository.
 - **A branch shows old commits**: the list shows your own copy of a branch before the one on GitHub. Update yours with `git pull` on that branch. This list is a placeholder (H2).
 
+- **`Can't load: …` on a panel**: the server stopped, or git could not read the file. Start the server again on the same port, and press the replay button of the panel.
 - **`there is no open PR for …`**: push the branch and open a PR for it first. A PR from a fork is not found.
 - **`line could not be resolved`**: GitHub only takes comments on lines that are in the diff of the PR, so on a changed line or close to one.
 - **`only have one pending review`**: you started a gh-review on GitHub itself. Submit or discard it there first.
@@ -74,7 +75,7 @@ Press Ctrl+C in the terminal to stop it. After you fetch again, press the refres
 | `patch` | Turns a git diff into the patches of `features/onion-diff.feature` |
 | `review` | Decides what is sent, and in which order |
 | `github` | Posts the comments. `API` is the one spot that talks to GitHub, now with `gh` |
-| `web` | Serves the page, streams the reviews, and takes the comments. The page itself is in `web/page` and is built into the program, so build again after changing it |
+| `web` | Serves the page, streams the reviews and the content of each file, and takes the comments. The page itself is in `web/page` and is built into the program, so build again after changing it |
 | `checks` | Checks for the page in a real browser |
 
 Test the server from this folder with `go test ./...`

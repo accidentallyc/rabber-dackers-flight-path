@@ -52,6 +52,10 @@ func onAll(file string, first, last int) Comment {
 	return c
 }
 
+func onPR(text string) Comment {
+	return Comment{Branch: "feature/one", Target: "master", OnPR: true, Text: text}
+}
+
 // flush returns what was reported, in order, such as "0 ok" or "1 no".
 func flush(f *fake, comments ...Comment) (got []string) {
 	Client{f}.Flush(context.Background(), comments, func(i int, problem error) {
@@ -83,6 +87,23 @@ func TestSingleStaysOnItsCommit(t *testing.T) {
 		}
 		check(t, f.calls, []string{list, "POST repos/{owner}/{repo}/pulls/7/comments " + want})
 	}
+}
+
+func TestAGeneralCommentHasNoFile(t *testing.T) {
+	f := newFake()
+	if err := (Client{f}).Single(context.Background(), onPR("Nice work")); err != nil {
+		t.Error(err)
+	}
+	check(t, f.calls, []string{list, `POST repos/{owner}/{repo}/issues/7/comments {"body":"Nice work"}`})
+}
+
+func TestAStagedGeneralCommentStaysOutOfTheReview(t *testing.T) {
+	general := onPR("Nice work")
+	general.OnAll = true // it can't end up in the gh-review, whatever it was written on
+	f := newFake()
+	f.refuse["POST repos/{owner}/{repo}/pulls/7/reviews"] = errors.New("no")
+	check(t, flush(f, onAll("a.txt", 1, 1), general, onAll("c.txt", 2, 2)), []string{"0 no", "2 no", "1 ok"})
+	check(t, f.calls[2:], []string{list, `POST repos/{owner}/{repo}/issues/7/comments {"body":"Nice work"}`})
 }
 
 func TestWhichPR(t *testing.T) {

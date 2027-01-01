@@ -7,7 +7,8 @@ let shown = null; // the flight-review on screen. There is none until a branch l
 
 const rowOf = ({ file, text, problem }) => {
   const row = el('li');
-  row.append(el('span', 'name', file), el('p', '', text));
+  if (file) row.append(el('span', 'name', file)); // a comment on the whole PR has none
+  row.append(el('p', '', text));
   if (problem) row.append(el('p', 'problem', problem));
   return row;
 };

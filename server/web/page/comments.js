@@ -35,7 +35,8 @@ const commentOn = ({ name, commit }, lines, text) => {
     firstLine: lines?.first ?? 0, lastLine: lines?.last ?? 0,
   };
 };
-const submit = async comment => {
+/** Sends one comment to GitHub at once. */
+export const submit = async comment => {
   const response = await fetch('/api/comment', { method: 'POST', body: JSON.stringify(comment) });
   if (!response.ok) throw new Error((await response.text()).trim());
 };
@@ -73,6 +74,7 @@ const openBox = (panel, lines) => {
   const subject = !lines ? panel.name : lines.first === lines.last ? `line ${lines.first} of ${panel.name}` : `lines ${lines.first} to ${lines.last} of ${panel.name}`;
   comment.box = messageBox(subject, {
     flight: review.session.flight,
+    room: () => panel.file.clientHeight,
     onCancel: close,
     onStage: text => { review.session.flight.stage(commentOn(at, lines, text)); close(); },
     onSubmit: async text => {
@@ -91,8 +93,12 @@ const openBox = (panel, lines) => {
 const put = (panel, comment, rows) => {
   const { lines, box } = comment;
   box.node.classList.toggle('inline', !!lines);
-  if (!lines) return panel.node.append(box.node);
+  if (!lines) {
+    if (box.node.parentNode !== panel.node) panel.node.append(box.node); // moving it would take the focus away
+    return;
+  }
   const from = rows[lines.first - 1], to = rows[lines.last - 1];
+  if (!from || !to) return; // the text could not be loaded. The box comes back together with it
   const icon = lineIcon(box.node.getAttribute('aria-label'), () => openBox(panel, lines));
   from.before(box.node);
   from.num.append(icon);
@@ -101,9 +107,9 @@ const put = (panel, comment, rows) => {
 /** Shows the boxes of this commit on a panel, after its text was drawn again. */
 export const showBoxes = panel => {
   if (pointed?.panel === panel) unpoint();
-  panel.node.querySelectorAll(':scope > .comment').forEach(box => box.remove());
-  const rows = liveRows(panel.file);
-  for (const comment of listOf(panel)) put(panel, comment, rows);
+  const rows = liveRows(panel.file), list = listOf(panel);
+  for (const node of panel.node.querySelectorAll(':scope > .comment')) if (!list.some(({ box }) => box.node === node)) node.remove();
+  for (const comment of list) put(panel, comment, rows);
 };
 
 // --- Pointing at lines: with the cursor, or by selecting text ---

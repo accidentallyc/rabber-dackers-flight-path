@@ -24,7 +24,7 @@ export const open = (next, review) => {
   session = review.session;
   session.addEventListener('hidden', updatePanels);
   comments.open({ onion, ...review });
-  panels.forEach(panel => panel.run++); // stops what is still playing
+  panels.forEach(stop);
   panels.clear();
   shown = [];
   widths.clear();
@@ -41,13 +41,13 @@ export const showArrived = name => {
   if (current === onion.ALL && isWanted(name) && !panels.has(name)) addPanel(name);
 };
 
-/** Every patch has arrived, so every commit can play now. */
+/** Every change has arrived, so every commit can play now. */
 export const allArrived = () => {
   if (wanted !== current) return go(wanted);
   updatePanels(); // adds the pinned files that the whole PR didn't change, such as one that a later commit deletes again
 };
 
-/** True while a commit is chosen that can't play yet, because its patches are still on their way. */
+/** True while a commit is chosen that can't play yet, because its changes are still on their way. */
 export const isWaiting = () => !!onion && wanted !== current;
 
 // --- Diff panels: one for each file the commit changed, plus the pinned ones, without the hidden ones ---
@@ -60,14 +60,14 @@ const byPlace = (a, b) => session.isPinned(b.name) - session.isPinned(a.name) ||
 const panelOf = name => {
   const node = el('section', 'panel'), bar = el('div', 'bar'), pin = el('button'), hide = el('button'), player = el('button');
   const title = el('h2'), note = el('small'), file = el('div', 'file');
-  const panel = { name, place: onion.names.indexOf(name), node, file, note, player, drawn: false, run: 0, plays: [], readyAt: Infinity };
+  const panel = { name, place: onion.names.indexOf(name), node, file, note, player, run: 0 }; // reset gives it the rest
   pin.type = hide.type = player.type = 'button';
   pin.innerHTML = PIN;
   hide.innerHTML = HIDE;
   pin.setAttribute('aria-label', 'Pin ' + name);
   pin.setAttribute('aria-pressed', session.isPinned(name));
   hide.setAttribute('aria-label', 'Hide ' + name);
-  showTool(panel, 'Replay');
+  showTool(panel, 'Play'); // it waits until its content is there
   pin.onclick = () => {
     session.togglePin(name);
     pin.setAttribute('aria-pressed', session.isPinned(name));
@@ -95,6 +95,7 @@ const addPanel = name => {
   if (left && right) right.node.previousSibling.remove();
   const nodes = [...left ? [dividerOf(left, panel)] : [], panel.node, ...right ? [dividerOf(panel, right)] : []];
   if (right) right.node.before(...nodes); else strip.append(...nodes);
+  setWidth(panel); // at once, because a narrow panel would leave room for the ones after it, and load them too
   move(panel.node, [{ transform: 'translateX(60px)' }, { transform: 'none' }], spatial);
   reset(panel);
   sizeSoon();
@@ -102,7 +103,7 @@ const addPanel = name => {
 
 const removePanel = panel => {
   const at = shown.indexOf(panel), left = shown[at - 1], right = shown[at + 1];
-  panel.run++; // stops what is still playing
+  stop(panel);
   panels.delete(panel.name);
   shown.splice(at, 1);
   if (left) panel.node.previousSibling.remove();
@@ -118,47 +119,100 @@ const updatePanels = () => {
   for (const name of onion.names) if (isWanted(name) && !panels.has(name)) addPanel(name);
 };
 
-// Back to before the current commit. The text is drawn once the panel is near the screen, so a big PR opens fast.
-const reset = panel => {
+// Stops what a panel is playing or loading.
+const stop = panel => {
   panel.run++;
+  panel.loading?.abort();
+  panel.loading = null;
   panel.drawn = false;
   panel.plays = [];
   panel.readyAt = Infinity;
-  panel.paused = false;
   panel.goOn = null; // set while a paused panel stands still halfway through an edit
   panel.busy = false; // true from the start of an edit until its end, also while it is paused
   panel.skipsQueue = false; // true once you press play or replay: then it doesn't wait for the other panels
+};
+// Back to before the current commit. What is on screen stays until the new text is there.
+const reset = panel => {
+  stop(panel);
+  panel.paused = false;
+  panel.played = new Set(); // the numbers of the edits that have played
+  panel.scrolled = { left: 0, top: 0 };
+  panel.problem = ''; // why it could not be loaded
+  if (!panel.content?.covers(current)) panel.content = null;
+  if (!panel.file.firstChild) panel.commit = current; // the commit of the text on screen, and so of the comments on it
+  showNote(panel);
+  hideTip();
+  loadSoon();
+};
+const showNote = panel => {
   const note = el('small');
-  note.textContent = onion.hasNoText(panel.name, current) ? 'no text to show'
+  note.textContent = panel.problem ? `Can't load: ${panel.problem}`
+    : onion.hasNoText(panel.name, current) ? 'no text to show'
     : onion.changed(panel.name, current) ? '' : 'not changed in this commit';
   panel.note.replaceWith(note);
   panel.note = note;
-  hideTip();
-  drawSoon();
+};
+
+// --- The content of a panel is only loaded while the panel is on screen ---
+// Every line in the browser costs time, also in the panels that you are not looking at.
+const load = async panel => {
+  const id = panel.run, loading = panel.loading = new AbortController();
+  if (!panel.content && !onion.hasNoText(panel.name, current)) try {
+    const content = await onion.load(panel.name, current, loading.signal);
+    if (id !== panel.run) return;
+    panel.content = content;
+  } catch (problem) {
+    if (id === panel.run) fail(panel, problem);
+    return;
+  }
+  panel.loading = null;
+  draw(panel);
+};
+// It loads again when you press replay, or when the panel comes back on screen.
+const fail = (panel, { message }) => {
+  stop(panel);
+  panel.problem = message;
+  panel.file.replaceChildren(); // the text of another commit would be misleading
+  panel.commit = current;
+  showNote(panel);
+  comments.showBoxes(panel);
+  showTool(panel, 'Replay');
+  pump(); // the others don't have to wait for it
+};
+// Stub for PF1: it is not decided what a panel does when it comes back. For now it looks the way that you left it: what
+// has played is not played again, it is scrolled to the same place, and a paused panel is still paused.
+const unload = panel => {
+  if (panel.drawn) panel.scrolled = { left: panel.file.scrollLeft, top: panel.file.scrollTop };
+  stop(panel);
+  panel.content = null;
+  panel.file.replaceChildren();
+  panel.commit = current;
+  if (panel.problem) { panel.problem = ''; showNote(panel); }
 };
 const draw = panel => {
-  const id = panel.run;
+  const id = panel.run, { file, scrolled } = panel;
+  const goBack = scrolled.left || scrolled.top;
+  if (!goBack) file.scrollTop = 0; // before drawing, because the browser has to lay out the page for it
   panel.drawn = true;
   panel.commit = current;
-  if (onion.hasNoText(panel.name, current)) panel.file.replaceChildren();
-  else panel.plays = drawFile(panel.file, onion, panel.name, current, () => id === panel.run, go);
+  if (onion.hasNoText(panel.name, current)) file.replaceChildren();
+  else panel.plays = drawFile(file, { onion, content: panel.content, now: current, played: panel.played, alive: () => id === panel.run, go });
   comments.showBoxes(panel);
+  if (goBack) file.scrollTo(scrolled);
   panel.readyAt = performance.now() + (still.matches ? 0 : 700);
   setTimeout(pump, still.matches ? 0 : 720);
 };
-// The panels on screen are drawn at once. The ones next to it come after that, one in each frame, so nothing stutters.
-const drawNear = () => {
-  const s = strip.getBoundingClientRect();
-  const isWithin = (node, room) => {
-    const p = node.getBoundingClientRect();
-    return p.left < s.right + room && p.right > s.left - room;
-  };
-  const near = shown.filter(panel => !panel.drawn && isWithin(panel.node, s.width));
-  if (!near.length) return;
-  const seen = near.filter(panel => isWithin(panel.node, 0)), now = seen.length ? seen : near.slice(0, 1);
-  for (const panel of now) panel.file.scrollTop = 0; // before drawing, because the browser has to lay out the page for it
-  now.forEach(draw);
-  if (near.length > now.length) drawSoon();
+// Not with getBoundingClientRect, because a panel that is still sliding in is not in its place yet.
+const isOnScreen = ({ node }) => {
+  const left = node.offsetLeft - strip.offsetLeft - strip.scrollLeft;
+  return left < strip.clientWidth && left + node.offsetWidth > 0;
+};
+const loadOnScreen = () => {
+  const seen = new Set(shown.filter(isOnScreen)); // all of them first, so the browser lays out the page once
+  for (const panel of shown) {
+    if (!seen.has(panel)) { if (panel.drawn || panel.loading || panel.problem || panel.file.firstChild) unload(panel); }
+    else if (!panel.drawn && !panel.loading && !panel.problem) load(panel);
+  }
 };
 const onNextFrame = work => {
   let planned = false;
@@ -168,7 +222,7 @@ const onNextFrame = work => {
     requestAnimationFrame(() => { planned = false; work(); });
   };
 };
-const drawSoon = onNextFrame(drawNear);
+const loadSoon = onNextFrame(loadOnScreen);
 
 // A panel plays when more than 50% of it is on screen, and a patch in it when the patch itself is on screen.
 const overlap = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
@@ -184,17 +238,20 @@ const onScreen = (panel, { anchor }) => {
 };
 // Patches on screen play one after another: left to right, then top to bottom.
 // A panel that you play yourself doesn't wait for the others, and a paused one doesn't hold them up.
+const isPlaying = panel => panel.busy && !panel.paused;
+// You pressed play or replay, but its text is still on its way. The others leave it its turn.
+const isStarting = panel => panel.skipsQueue && !panel.paused && panel.readyAt > performance.now();
 function pump() {
-  let isTaken = shown.some(panel => panel.busy && !panel.paused && !panel.skipsQueue);
+  let isTaken = shown.some(panel => isPlaying(panel) || isStarting(panel));
   for (const panel of shown) {
     if (panel.readyAt > performance.now()) continue;
     const next = panel.busy ? null : panel.plays.find(p => onScreen(panel, p));
     if (next && !panel.paused && (panel.skipsQueue || (!isTaken && mostlyVisible(panel)))) {
-      isTaken ||= !panel.skipsQueue;
+      isTaken = true;
       play(panel, next);
     }
     // Patches further down play when you scroll to them, so they don't count as waiting.
-    showTool(panel, panel.busy && !panel.paused ? 'Pause' : panel.busy || next ? 'Play' : 'Replay');
+    showTool(panel, isPlaying(panel) ? 'Pause' : panel.busy || next ? 'Play' : 'Replay');
   }
 }
 const play = async (panel, patch) => {
@@ -207,12 +264,18 @@ const play = async (panel, patch) => {
   }
   if (id !== panel.run) return;
   panel.busy = false;
+  panel.played.add(patch.number);
   pump();
 };
 
 // --- The button that plays, pauses or replays a panel. It shows what pressing it does ---
+// Playing one panel pauses the one that plays. Replaying counts as playing, that part is Claude's pick.
+const pauseOthers = panel => {
+  for (const other of shown) if (other !== panel && (isPlaying(other) || isStarting(other))) other.paused = true;
+};
 const tools = {
   Play: { icon: PLAY, press: panel => {
+    pauseOthers(panel);
     panel.skipsQueue = true;
     panel.paused = false;
     panel.goOn?.();
@@ -225,8 +288,10 @@ const tools = {
   } },
   Replay: { icon: REPLAY, press: panel => {
     move(panel.player.firstChild, [{ transform: 'rotate(-180deg)' }, { transform: 'none' }], spatial);
+    pauseOthers(panel);
     reset(panel);
     panel.skipsQueue = true;
+    pump();
   } },
 };
 const showTool = (panel, tool) => {
@@ -237,10 +302,12 @@ const showTool = (panel, tool) => {
 };
 
 // Dividers trade width between the two panels beside them. Widths are shares of the strip.
+const setWidth = ({ name, node }) => {
+  node.style.width = shown.length === 1 ? '100%' : `max(${LEAST}px, calc(${(widths.get(name) || 0.5) * 100}% - 12px))`;
+};
 const size = () => {
-  for (const { name, node } of shown) node.style.width = shown.length === 1 ? '100%'
-    : `max(${LEAST}px, calc(${(widths.get(name) || 0.5) * 100}% - 12px))`;
-  drawSoon(); // another panel can be on screen now
+  shown.forEach(setWidth);
+  loadSoon(); // another panel can be on screen now
   pump();
 };
 const sizeSoon = onNextFrame(size);
@@ -275,8 +342,8 @@ strip.addEventListener('wheel', e => {
   e.preventDefault();
   strip.scrollLeft += e.deltaY * (e.deltaMode === 1 ? 22 : 1);
 }, { passive: false });
-strip.addEventListener('scroll', () => { drawSoon(); pump(); });
-new ResizeObserver(() => { drawSoon(); pump(); }).observe(strip); // also when the nav pane opens or closes
+strip.addEventListener('scroll', () => { loadSoon(); pump(); });
+new ResizeObserver(() => { loadSoon(); pump(); }).observe(strip); // also when the nav pane opens or closes
 addEventListener('scroll', hideTip, true);
 
 // --- The timeline: one circle for each commit in the PR, then ALL ---
@@ -308,19 +375,19 @@ const mark = commit => {
 function go(commit) {
   wanted = commit;
   mark(commit);
-  // The markers need the patches of every commit. ALL has no markers, so it never waits.
+  // Which files a commit changed is only known once everything has arrived. And the markers need every commit. ALL has no markers, so it never waits.
   if (commit !== onion.ALL && !onion.complete) return strip.dispatchEvent(new Event('waiting'));
   current = commit;
   const added = [];
   for (const name of onion.names) {
     const panel = panels.get(name);
     if (isWanted(name) && !panel) { panels.set(name, panelOf(name)); added.push(name); }
-    if (!isWanted(name) && panel) { panel.run++; panels.delete(name); }
+    if (!isWanted(name) && panel) { stop(panel); panels.delete(name); }
   }
   shown = [...panels.values()].sort(byPlace);
   strip.replaceChildren(...shown.flatMap((panel, i) => i ? [dividerOf(shown[i - 1], panel), panel.node] : [panel.node]));
   strip.scrollLeft = 0;
-  size();
   shown.forEach(reset);
+  size();
   for (const name of added) move(panels.get(name).node, [{ transform: 'translateX(60px)' }, { transform: 'none' }], spatial);
 }

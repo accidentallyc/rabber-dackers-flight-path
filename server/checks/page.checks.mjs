@@ -1,5 +1,5 @@
 // Checks for the page of the server, on the repository from fixture.mjs. How to run them is in ../readme.md.
-import { choose, entries, go, load, panelOf, panels, plays, press, scrollTo, selected, text } from './helpers.mjs';
+import { choose, entries, go, load, panelOf, panels, plays, press, scrollTo, selected, text, textAt } from './helpers.mjs';
 
 const FAST = { reducedMotion: 'reduce' };
 
@@ -10,7 +10,7 @@ export default {
     equal(await page.locator('.panel').count(), 0, 'panels');
     ok(!await page.locator('#timeline').isVisible(), 'the timeline is visible');
     equal(await page.locator('#target').evaluate(s => s.selectedOptions[0].text), 'master', 'target');
-    equal(await page.locator('#branch option:not([hidden])').allTextContents(), ['feature/empty', 'feature/hide', 'feature/line-break', 'feature/one', 'feature/two', 'master'], 'branches');
+    equal(await page.locator('#branch option:not([hidden])').allTextContents(), ['feature/empty', 'feature/hide', 'feature/line-break', 'feature/odd-name', 'feature/one', 'feature/two', 'master'], 'branches');
   },
   'a branch loads after 2 seconds, at ALL': async ({ open, ok, equal, shot }) => {
     const page = await open();
@@ -38,7 +38,7 @@ export default {
     await load(page, 'feature/one');
     await go(page, 3);
     equal(await panels(page), ['goodbye.txt', 'hello.txt'], 'panels');
-    const want = await page.evaluate(() => onionDiff.textAt('hello.txt', 3));
+    const want = await textAt(page, 'hello.txt', 3);
     ok(want.startsWith('Never gonna to\n 3\nnew foo baz qux\n1 3 5\n'), 'the text of commit 3 is wrong');
     ok(await plays(page, 'hello.txt', want), 'hello.txt ends on the wrong text');
     ok(await page.locator('.marker.past').count() && await page.locator('.marker.future').count(), 'no markers');
@@ -74,6 +74,18 @@ export default {
     await go(page, 3);
     ok(await plays(page, 'hello.txt', 'hidden twice\n', 5000), 'the commit after it became text again');
   },
+  'a file name that is not UTF-8 shows its code, and a missing change is never silent': async ({ open, ok, shot }) => {
+    const page = await open(FAST);
+    await load(page, 'feature/odd-name');
+    ok(await plays(page, 'caf\\xe9.txt', 'odd name\n', 5000), 'the code does not show');
+    await page.route('**/api/content?*', async route => {
+      const response = await route.fetch();
+      await route.fulfill({ response, body: (await response.text()).split('\n').filter(line => !line.includes('"patch"')).join('\n') });
+    });
+    await go(page, 1);
+    await page.waitForFunction(() => document.querySelector('.panel h2').textContent.includes('A change of this file is missing'), null, { timeout: 5000 }).catch(() => ok(false, 'it says nothing'));
+    await shot(page, 'missing-change');
+  },
   'a line break in a file name does not stop the review': async ({ open, ok, shot }) => {
     const page = await open(FAST);
     await load(page, 'feature/line-break');
@@ -105,7 +117,7 @@ export default {
   'a branch without commits says so': async ({ open, ok, equal }) => {
     const page = await open(FAST);
     await load(page, 'feature/empty');
-    ok((await page.locator('#status').textContent()).includes("no commits that master doesn't have"), 'it says nothing');
+    await page.waitForFunction(() => document.querySelector('#status').textContent.includes("no commits that master doesn't have"), null, { timeout: 3000 }).catch(() => ok(false, 'it says nothing'));
     equal(await panels(page), [], 'panels');
   },
   'collapsing the panel moves everything left': async ({ open, ok, equal }) => {
@@ -160,7 +172,7 @@ export default {
     const page = await open({ ...FAST, viewport: { width: 700, height: 800 } });
     await load(page, 'feature/one');
     await scrollTo(page, 'hello.txt');
-    ok(await plays(page, 'hello.txt', await page.evaluate(() => onionDiff.textAt('hello.txt', 5)), 5000), 'hello.txt ends on the wrong text');
+    ok(await plays(page, 'hello.txt', await textAt(page, 'hello.txt', 5), 5000), 'hello.txt ends on the wrong text');
     const seen = await page.evaluate(() => {
       const panel = [...document.querySelectorAll('.panel')].find(p => p.querySelector('h2').firstChild.data === 'hello.txt');
       const file = panel.querySelector('.file'), edge = file.getBoundingClientRect().left;
@@ -184,7 +196,7 @@ export default {
     const shows = (tool, name) => page.getByRole('button', { name: `${tool} ${name}`, exact: true }).waitFor({ timeout: 8000 }).then(() => ok(true), () => ok(false, `no ${tool} button on ${name}`));
     // Everything that moves: the boxes, and how far each animation is.
     const look = name => panelOf(page, name).locator('.file').evaluate(f => f.innerHTML + f.getAnimations({ subtree: true }).map(a => a.currentTime));
-    const end = name => page.evaluate(name => onionDiff.textAt(name, onionDiff.ALL), name);
+    const end = name => textAt(page, name, 6);
     await load(page, 'feature/one');
     await go(page, 6); // plays ALL from the start
     await shows('Pause', FIRST);
@@ -193,11 +205,8 @@ export default {
 
     await press(page, 'Play ' + SECOND);
     await shows('Pause', SECOND);
-    await shows('Pause', FIRST); // it keeps playing
+    await shows('Play', FIRST); // it pauses
 
-    await page.waitForTimeout(900); // halfway through the first edit
-    await press(page, 'Pause ' + FIRST);
-    await shows('Play', FIRST);
     await page.waitForTimeout(1500); // the part that it is in finishes first
     const before = await look(FIRST);
     ok(await plays(page, SECOND, await end(SECOND).then(t => t.replace('this one waits until you scroll down to it\n', ''))), SECOND + ' does not play while the other is paused');
@@ -212,6 +221,85 @@ export default {
     await shows('Pause', FIRST);
     ok((await text(page, FIRST)).includes('red apples'), 'it does not start over');
     ok(await plays(page, FIRST, await end(FIRST), 12000), FIRST + ' ends on the wrong text after a replay');
+  },
+  'playing a paused panel, or replaying one, pauses the one that plays': async ({ open, ok }) => {
+    const FIRST = 'docs/list.txt', SECOND = 'docs/notes.txt';
+    const page = await open();
+    const shows = (tool, name) => page.getByRole('button', { name: `${tool} ${name}`, exact: true }).waitFor({ timeout: 8000 }).catch(() => ok(false, `no ${tool} button on ${name}`));
+    await load(page, 'feature/one');
+    await go(page, 6);
+    await shows('Pause', FIRST);
+    await press(page, 'Play ' + SECOND);
+    await shows('Pause', SECOND);
+    await press(page, 'Play ' + FIRST);
+    await shows('Pause', FIRST);
+    await shows('Play', SECOND);
+    await shows('Replay', FIRST);
+    await press(page, 'Play ' + SECOND);
+    await shows('Pause', SECOND);
+    await press(page, 'Replay ' + FIRST);
+    await shows('Play', SECOND);
+    await shows('Pause', FIRST);
+    await shows('Play', SECOND); // it waits for me, also when the other one starts
+  },
+  'the content of a panel is only loaded while it is on screen': async ({ open, ok, equal }) => {
+    const page = await open({ ...FAST, viewport: { width: 1000, height: 500 } }), LAST = 'hello.txt', asked = [];
+    page.on('request', r => r.url().includes('/api/content') && asked.push(new URL(r.url()).searchParams.get('file')));
+    const has = name => panelOf(page, name).locator('.file').evaluate(f => [f.childElementCount > 0, !!f.panel.content]);
+    const until = (name, loaded) => page.waitForFunction(([name, loaded]) => [...document.querySelectorAll('.file')].some(f => f.panel.name === name && !!f.firstChild === loaded && !!f.panel.content === loaded), [name, loaded]);
+    await load(page, 'feature/one');
+    await until('docs/list.txt', true);
+    await page.waitForTimeout(300); // nothing else should load
+    equal(asked.includes(LAST) || asked.includes('goodbye.txt'), false, 'asked for a file that is off screen');
+    equal(await has(LAST), [false, false], LAST + ' is loaded before it is on screen');
+    await scrollTo(page, LAST);
+    await until(LAST, true);
+    ok(await plays(page, LAST, await textAt(page, LAST, 5), 5000), LAST + ' ends on the wrong text');
+    await scrollTo(page, 'docs/list.txt');
+    await until(LAST, false);
+    await until('docs/list.txt', true);
+    await go(page, 2); // while it is off screen on ALL, and it has only the content of ALL
+    await page.waitForFunction(() => document.querySelector('.panel h2').firstChild.data === 'goodbye.txt');
+    await scrollTo(page, LAST);
+    ok(await plays(page, LAST, await textAt(page, LAST, 2), 5000), LAST + ' ends on the wrong text on commit 2');
+  },
+  'a panel looks the same when it comes back on screen (stub for PF1)': async ({ open, ok, equal, shot }) => {
+    const page = await open({ ...FAST, viewport: { width: 1100, height: 420 } });
+    await load(page, 'feature/one');
+    const look = name => panelOf(page, name).locator('.file').evaluate(f => [f.scrollTop, [...f.querySelectorAll('.row')].map(r => r.className + r.num.textContent + '|' + r.offsetTop + '|' + [...r.querySelectorAll('.box, .marker')].map(n => n.className + n.offsetWidth + n.offsetLeft))]);
+    const isEmpty = name => page.waitForFunction(name => ![...document.querySelectorAll('.file')].find(f => f.panel.name === name).firstChild, name);
+    const settled = name => page.waitForFunction(name => { const p = [...document.querySelectorAll('.file')].find(f => f.panel.name === name).panel; return p.drawn && !p.busy; }, name);
+    for (const commit of [6, 4]) {
+      await go(page, commit);
+      for (const [name, other] of [['docs/notes.txt', 'hello.txt'], ['goodbye.txt', 'docs/list.txt'], ['hello.txt', 'docs/list.txt']]) {
+        await scrollTo(page, name);
+        await settled(name);
+        await page.waitForTimeout(500);
+        await panelOf(page, name).locator('.file').evaluate(f => { f.scrollTop = 130; });
+        await page.waitForTimeout(500);
+        const before = await look(name);
+        ok(before[0] > 50, name + ' does not scroll');
+        await scrollTo(page, other);
+        await isEmpty(name);
+        await scrollTo(page, name);
+        await settled(name);
+        equal(await look(name), before, `${name} on commit ${commit}`);
+      }
+    }
+    await shot(page, 'back-on-screen');
+  },
+  'a paused panel is still paused when it comes back on screen': async ({ open, ok }) => {
+    const page = await open({ viewport: { width: 1000, height: 700 } }), FIRST = 'docs/list.txt';
+    await load(page, 'feature/one');
+    await press(page, 'Pause ' + FIRST);
+    await scrollTo(page, 'hello.txt');
+    await page.waitForFunction(() => !document.querySelector('.file').firstChild);
+    await scrollTo(page, FIRST);
+    await page.waitForFunction(() => document.querySelector('.file').firstChild);
+    await page.waitForTimeout(1500);
+    ok((await text(page, FIRST)).includes('red apples'), 'it plays');
+    await press(page, 'Play ' + FIRST);
+    ok(await plays(page, FIRST, await textAt(page, FIRST, 6), 8000), 'it does not go on');
   },
   'the next panel gets its turn when one is paused': async ({ open, ok }) => {
     const page = await open();

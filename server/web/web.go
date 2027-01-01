@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"net"
 	"net/http"
+	"strings"
 
 	"flightpath/git"
 	"flightpath/github"
@@ -27,6 +28,7 @@ func Handler(repo git.Repo, hub github.Client) http.Handler {
 	mux.Handle("GET /", http.FileServerFS(page))
 	mux.HandleFunc("GET /api/branches", func(w http.ResponseWriter, r *http.Request) { branches(w, r, repo) })
 	mux.HandleFunc("GET /api/review", func(w http.ResponseWriter, r *http.Request) { stream(w, r, repo) })
+	mux.HandleFunc("GET /api/content", func(w http.ResponseWriter, r *http.Request) { content(w, r, repo) })
 	mux.HandleFunc("POST /api/comment", func(w http.ResponseWriter, r *http.Request) { comment(w, r, repo, hub) })
 	mux.HandleFunc("POST /api/flight-review", func(w http.ResponseWriter, r *http.Request) { flush(w, r, repo, hub) })
 	return localOnly(sameOrigin(mux))
@@ -72,6 +74,25 @@ func stream(w http.ResponseWriter, r *http.Request, repo git.Repo) {
 	}
 	send := lines(w)
 	if err := review.Stream(r.Context(), repo, target, branch, send); err != nil && r.Context().Err() == nil {
+		send(failure{"error", err.Error()})
+	}
+}
+
+// content sends what the page needs to play one file. It goes by hash and not by branch, so a panel that comes on screen
+// still fits the commits that the page shows, also when you fetched in the meantime.
+func content(w http.ResponseWriter, r *http.Request, repo git.Repo) {
+	ask := r.URL.Query()
+	base, tip, file, of := ask.Get("base"), ask.Get("tip"), ask.Get("file"), ask.Get("of")
+	if !repo.HasBase(r.Context(), base) || !repo.HasCommit(r.Context(), tip) {
+		http.Error(w, "no such commit", http.StatusNotFound)
+		return
+	}
+	if file == "" || strings.ContainsRune(file, 0) || (of != "all" && of != "commits") {
+		http.Error(w, "this is not a file of a review", http.StatusBadRequest)
+		return
+	}
+	send := lines(w)
+	if err := review.Content(r.Context(), repo, base, tip, file, of == "all", send); err != nil && r.Context().Err() == nil {
 		send(failure{"error", err.Error()})
 	}
 }

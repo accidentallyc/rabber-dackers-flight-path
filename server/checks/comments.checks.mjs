@@ -1,7 +1,7 @@
 // Checks for commenting, on the repository from fixture.mjs. Nothing reaches GitHub: the answers of the server are made up here.
-import { go, load, panelOf, plays, press, scrollTo } from './helpers.mjs';
+import { go, load, panelOf, plays, press, scrollTo, textAt } from './helpers.mjs';
 
-const played = async (page, name, i) => plays(page, name, await page.evaluate(([name, i]) => onionDiff.textAt(name, i), [name, i]), 5000);
+const played = async (page, name, i) => plays(page, name, await textAt(page, name, i), 5000);
 const row = (panel, line) => panel.locator('.row').nth(line - 1);
 const buttons = page => page.locator('.comment .buttons button').allTextContents();
 
@@ -57,6 +57,73 @@ export default {
     await page.waitForFunction(() => !document.querySelector('.comment'));
     equal(page.posted, [['/api/comment', { branch: 'refs/heads/feature/one', target: 'refs/heads/master', onAll: false, text: 'typo', file: 'hello.txt', commit: await hashOf(page, 1), firstLine: 0, lastLine: 0 }]], 'posted');
     equal(await notes(page), [1047], 'notes of the ding');
+  },
+  'what I wrote stays when a panel goes off screen, moves to another commit, or can not load': async ({ open, ok, equal, shot }) => {
+    const page = await withServer(open, undefined, { viewport: { width: 1100, height: 700 } });
+    await load(page, 'feature/one');
+    const FIRST = 'docs/list.txt', panel = panelOf(page, FIRST), texts = () => panel.locator('textarea').evaluateAll(all => all.map(t => t.value).sort());
+    await played(page, FIRST, 6);
+    await openOnLine(page, panel, 2);
+    await page.keyboard.type('on a line');
+    await press(page, 'Comment on ' + FIRST);
+    await page.keyboard.type('on the file');
+    await scrollTo(page, 'hello.txt');
+    await page.waitForFunction(() => !document.querySelector('.panel .file').firstChild);
+    await scrollTo(page, FIRST);
+    await page.waitForFunction(() => document.querySelector('.panel .comment.inline'));
+    equal(await texts(), ['on a line', 'on the file'], 'after coming back on screen');
+    await go(page, 4);
+    await page.waitForFunction(() => !document.querySelector('.panel .comment'));
+
+    await page.evaluate(() => { const real = window.real = fetch; window.fetch = (url, ...rest) => url.startsWith('/api/content') ? Promise.reject(new Error('no answer')) : real(url, ...rest); });
+    await go(page, 6);
+    await page.waitForFunction(() => document.querySelector('.panel h2').textContent.includes("Can't load: no answer"));
+    equal(await texts(), ['on the file'], 'when it can not load');
+    await shot(page, 'can-not-load');
+    await page.evaluate(() => { window.fetch = real; });
+    await press(page, 'Replay ' + FIRST);
+    await page.waitForFunction(() => document.querySelector('.panel .comment.inline'));
+    equal(await texts(), ['on a line', 'on the file'], 'after loading it again');
+    ok(!(await panel.locator('h2').textContent()).includes("Can't"), 'it still says that it can not load');
+  },
+  'a general comment goes to the PR, without a file': async ({ open, ok, equal, shot }) => {
+    const page = await withServer(open);
+    ok(!await page.locator('#general-comment').isVisible(), 'the icon is there before a branch loads');
+    await load(page, 'feature/one');
+    const middle = async what => { const b = await page.locator(what).boundingBox(); return b.y + b.height / 2; };
+    const icon = await page.locator('#general-comment').boundingBox(), strip = await page.locator('#strip').boundingBox();
+    ok(Math.abs(await middle('#general-comment') - await middle('#refresh')) < 2, 'the icon is not in line with the timeline');
+    await press(page, 'Comment on the whole PR');
+    equal(await buttons(page), ['Cancel', 'Start review', 'Submit comment'], 'buttons');
+    const box = await page.locator('.comment').boundingBox();
+    equal([box.width, box.x + box.width], [420, icon.x + icon.width], 'width and right edge of the box');
+    ok(box.y + box.height < icon.y, 'the box covers the icon');
+    await page.keyboard.type('Nice work');
+    await shot(page, 'general-comment');
+    await go(page, 1);
+    await press(page, 'Comment on the whole PR');
+    equal(await page.locator('.comment textarea').inputValue(), 'Nice work', 'text after moving to a commit');
+    await page.locator('.grip').focus();
+    for (let i = 0; i < 40; i++) await page.keyboard.press('ArrowUp');
+    ok((await page.locator('.comment').boundingBox()).y >= strip.y, 'it grew out of the page');
+    await press(page, 'Submit comment');
+    await page.waitForFunction(() => !document.querySelector('.comment'));
+    equal(page.posted, [['/api/comment', { branch: 'refs/heads/feature/one', target: 'refs/heads/master', onPR: true, text: 'Nice work' }]], 'posted');
+    equal(await notes(page), [1047], 'notes of the ding');
+  },
+  'a general comment fits on a phone, and can be held in a flight-review': async ({ open, ok, equal, shot, PHONE }) => {
+    const page = await withServer(open, undefined, { viewport: PHONE });
+    await load(page, 'feature/one');
+    await page.click('#collapse');
+    await press(page, 'Comment on the whole PR');
+    await page.keyboard.type('Nice work');
+    const box = await page.locator('.comment').boundingBox(), main = await page.locator('main').boundingBox();
+    ok(box.x >= main.x && box.x + box.width <= main.x + main.width, 'the box is wider than the page');
+    await shot(page, 'general-comment-phone');
+    await press(page, 'Start review');
+    await page.click('#staged-icon');
+    equal(await page.locator('#staged-list li').evaluateAll(all => all.map(li => [...li.children].map(c => c.textContent))), [['Nice work']], 'staged');
+    equal(page.posted, [], 'posted');
   },
   'the message box can be dragged up': async ({ open, ok }) => {
     const page = await withServer(open);

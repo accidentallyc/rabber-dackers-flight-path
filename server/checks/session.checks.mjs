@@ -1,5 +1,5 @@
 // Checks for review sessions, on the repository from fixture.mjs. Nothing reaches GitHub: the answers of the server are made up here.
-import { choose, go, load, panels, plays, press } from './helpers.mjs';
+import { choose, go, load, panels, plays, press, textAt } from './helpers.mjs';
 
 const FAST = { reducedMotion: 'reduce' };
 // Both of these branches show docs/list.txt at ALL.
@@ -20,6 +20,9 @@ const pin = (page, name) => page.getByRole('button', { name: 'Pin ' + name, exac
 const pinned = page => page.locator('.panel', { has: page.locator('[aria-label^="Pin "][aria-pressed=true]') }).locator('h2').evaluateAll(all => all.map(h => h.firstChild.data));
 // Every panel has one divider between it and the next one.
 const strip = page => page.locator('#strip > *').evaluateAll(all => all.map(n => n.className === 'divider' ? '|' : n.querySelector('h2').firstChild.data).join(' '));
+
+const entry = (page, name) => page.locator('#files .entry', { has: page.locator(`span:text-is("${name}")`) });
+const shownIcons = toggle => toggle.locator('svg').evaluateAll(all => all.map(s => getComputedStyle(s).display !== 'none'));
 
 export default {
   'pinned files stay with their branch': async ({ open, equal }) => {
@@ -69,7 +72,7 @@ export default {
     const page = await open(FAST);
     await load(page, 'feature/one');
     for (const name of ['docs/list.txt', 'docs/notes.txt', 'goodbye.txt']) await press(page, 'Hide ' + name);
-    ok(await plays(page, 'hello.txt', await page.evaluate(() => onionDiff.textAt('hello.txt', 5)), 5000), 'hello.txt ends on the wrong text');
+    ok(await plays(page, 'hello.txt', await textAt(page, 'hello.txt', 5), 5000), 'hello.txt ends on the wrong text');
   },
   'hidden files stay with their branch': async ({ open, equal }) => {
     const page = await open(FAST);
@@ -103,13 +106,80 @@ export default {
     equal(await strip(page), 'docs/list.txt', 'panels after pressing the name');
     await unhide.click();
     equal(await strip(page), 'docs/list.txt | goodbye.txt', 'panels of ALL');
-    await page.waitForFunction(() => document.querySelectorAll('.unhide').length === 2);
+    await page.waitForFunction(() => document.querySelectorAll('.hidden-entry').length === 2);
     equal(await opacity('goodbye.txt'), await opacity('list.txt'), 'opacity');
-    await press(page, 'Unhide docs/notes.txt'); // between two others
+    await press(page, 'Unhide docs/notes.txt in the changed files'); // between two others
     equal(await strip(page), 'docs/list.txt | docs/notes.txt | goodbye.txt', 'panels of ALL');
     await go(page, 1);
     await go(page, 2);
     equal((await panels(page)).includes('hello.txt'), false, 'hello.txt is still hidden');
+  },
+  'a file can be hidden from the changed files': async ({ open, equal, shot }) => {
+    const page = await open(FAST);
+    await load(page, 'feature/one');
+    const toggle = entry(page, 'hello.txt').locator('button'), icons = () => shownIcons(toggle);
+    await toggle.waitFor();
+    equal(await icons(), [true, false], 'the file icon shows, and not the hide icon');
+    await entry(page, 'hello.txt').locator('span').hover();
+    equal(await icons(), [false, true], 'the hide icon shows, and not the file icon');
+    await shot(page, 'hide-icon');
+    await toggle.click();
+    equal(await strip(page), 'docs/list.txt | docs/notes.txt | goodbye.txt', 'panels after hiding');
+    await page.waitForFunction(() => document.querySelectorAll('.hidden-entry').length === 1);
+    equal(await toggle.getAttribute('aria-label'), 'Unhide hello.txt in the changed files', 'the toggle after hiding');
+  },
+  'a folder can be hidden, apart from the files in it': async ({ open, ok, equal, shot }) => {
+    const page = await open(FAST);
+    await load(page, 'feature/one');
+    const folder = entry(page, 'docs'), toggle = folder.locator('button'), file = name => entry(page, name).locator('button');
+    const faded = () => page.locator('.hidden-entry').evaluateAll(all => all.map(row => row.title));
+    const settle = count => page.waitForFunction(count => document.querySelectorAll('.hidden-entry').length === count, count);
+    const look = () => toggle.evaluate(n => getComputedStyle(n).opacity);
+    await toggle.waitFor();
+    equal(await look(), '0', 'opacity of the toggle, without hovering');
+    await folder.locator('span').hover();
+    equal(await look(), '1', 'opacity of the toggle, while hovering');
+    await shot(page, 'folder-hover');
+    await file('list.txt').click();
+    await settle(1);
+    await folder.locator('span').hover();
+    await toggle.click();
+    await settle(3);
+    equal(await strip(page), 'goodbye.txt | hello.txt', 'panels after hiding the folder');
+    equal(await faded(), ['docs/', 'docs/list.txt', 'docs/notes.txt'], 'less opaque');
+    ok(await entry(page, 'list.txt').isVisible(), 'pressing the toggle closed the folder');
+    await shot(page, 'folder-hidden');
+    await toggle.click();
+    await settle(1);
+    equal(await strip(page), 'docs/notes.txt | goodbye.txt | hello.txt', 'panels after unhiding the folder');
+    await file('list.txt').click();
+    await settle(0);
+    equal(await strip(page), 'docs/list.txt | docs/notes.txt | goodbye.txt | hello.txt', 'panels after unhiding the file');
+    await folder.locator('span').click();
+    ok(!await entry(page, 'list.txt').isVisible(), 'the folder does not close any more');
+    const turned = () => folder.locator('svg').evaluateAll(all => all.map(s => getComputedStyle(s).transform !== 'none'));
+    equal(await turned(), [true, false], 'only the arrow turns when the folder is closed, and not the hide icon');
+    await shot(page, 'closed-folder-hover');
+    await toggle.click();
+    await settle(3);
+    equal(await turned(), [true, false], 'only the arrow turns, and not the unhide icon');
+  },
+  'a file that is added to a hidden folder later is hidden too': async ({ open, equal }) => {
+    const page = await open(FAST);
+    await load(page, 'feature/one');
+    await entry(page, 'docs').locator('span').hover();
+    await entry(page, 'docs').locator('button').click();
+    // The same branch again, with new files in it. "docs-b" only starts with the same letters.
+    await page.route('**/api/review?*', async route => {
+      const response = await route.fetch(), lines = (await response.text()).trim().split('\n'), done = lines.pop();
+      for (const name of ['docs/new.txt', 'docs-b/new.txt']) for (const line of lines.slice(1, 3)) lines.push(JSON.stringify({ ...JSON.parse(line), file: name }));
+      await route.fulfill({ response, body: [...lines, done, ''].join('\n') });
+    });
+    await page.evaluate(() => { window.before = onionDiff; });
+    await page.click('#refresh');
+    await page.waitForFunction(() => onionDiff !== before && onionDiff.complete);
+    equal(await page.evaluate(() => onionDiff.names.includes('docs/new.txt')), true, 'the new file is part of the PR');
+    equal(await strip(page), 'goodbye.txt | hello.txt | docs-b/new.txt', 'panels');
   },
   'a pinned file that the whole PR did not change comes back too': async ({ open, equal }) => {
     const page = await open(FAST);

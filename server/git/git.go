@@ -123,6 +123,12 @@ func (r Repo) HasCommit(ctx context.Context, hash string) bool {
 	return err == nil
 }
 
+// HasBase says if a range can start from this full hash: a commit, or the empty tree when it starts from nothing.
+func (r Repo) HasBase(ctx context.Context, hash string) bool {
+	empty, err := r.emptyTree(ctx)
+	return (err == nil && hash == empty) || r.HasCommit(ctx, hash)
+}
+
 func (r Repo) emptyTree(ctx context.Context) (string, error) {
 	out, err := r.output(ctx, "hash-object", "-t", "tree", "--stdin")
 	return strings.TrimSpace(out), err
@@ -133,30 +139,36 @@ func (r Repo) emptyTree(ctx context.Context) (string, error) {
 var diffArgs = []string{"-p", "-U0", "--inter-hunk-context=3", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames",
 	"--submodule=short", "--src-prefix=a/", "--dst-prefix=b/"}
 
-// DiffAll streams the diff of the whole range, squashed into one.
-func (r Repo) DiffAll(ctx context.Context, in Range, read func(io.Reader) error) error {
+// DiffAll streams the diff of the whole range, squashed into one. With files, it only has those.
+func (r Repo) DiffAll(ctx context.Context, in Range, read func(io.Reader) error, files ...string) error {
 	args := append([]string{"diff"}, diffArgs...)
-	return r.diff(ctx, read, append(args, in.Base, in.Tip, "--")...)
+	return r.diff(ctx, read, append(append(args, in.Base, in.Tip, "--"), files...)...)
 }
 
 // DiffEach streams the diff of every commit in the range, one after another. Each starts with patch.CommitMark.
-func (r Repo) DiffEach(ctx context.Context, in Range, read func(io.Reader) error) error {
+// With files, it only has those, and only the commits that changed them.
+func (r Repo) DiffEach(ctx context.Context, in Range, read func(io.Reader) error, files ...string) error {
 	args := append([]string{"log", "--first-parent", "-m", "--reverse", "--no-show-signature", "--no-notes", "--format=" + mark + "%H"}, diffArgs...)
-	args = append(args, "-n", strconv.Itoa(len(in.Commits)), in.Tip, "--")
-	if len(in.Commits) == 0 {
-		return nil
+	args = append(args, in.Tip)
+	empty, err := r.emptyTree(ctx)
+	if err != nil {
+		return err
 	}
-	return r.diff(ctx, read, args...)
+	if in.Base != empty { // then every commit up to the first one ever is part of it
+		args = append(args, "^"+in.Base)
+	}
+	return r.diff(ctx, read, append(append(args, "--"), files...)...)
 }
 
 // diff always shows the code, whatever .gitattributes says (F2a). Otherwise a branch could hide its own changes from
 // the reviewer, and a review would depend on what is checked out. So git reads the attributes from an empty tree.
+// A file name is only ever a name, also when it has a * in it.
 func (r Repo) diff(ctx context.Context, read func(io.Reader) error, args ...string) error {
 	empty, err := r.emptyTree(ctx)
 	if err != nil {
 		return err
 	}
-	err = r.stream(ctx, read, append([]string{"--attr-source=" + empty}, args...)...)
+	err = r.stream(ctx, read, append([]string{"--literal-pathspecs", "--attr-source=" + empty}, args...)...)
 	if err != nil && strings.Contains(err.Error(), "unknown option: --attr-source") {
 		return errors.New("git is too old, version 2.41 or newer is needed")
 	}

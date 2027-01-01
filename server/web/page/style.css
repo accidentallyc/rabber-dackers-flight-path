@@ -27,15 +27,19 @@ button{font:inherit;color:inherit;cursor:pointer}
 #files{flex:1;min-height:0;overflow:auto;background:var(--file);border-radius:12px;padding:6px 0;font:14px/32px var(--mono);transition:opacity var(--spatial)}
 .entry{display:flex;align-items:center;gap:8px;width:max-content;min-width:100%;padding:0 12px;white-space:pre}
 .entry svg{flex:none;width:12px;height:12px}
-.hidden-file>span,.unhide svg:first-child{opacity:.45}
-.unhide{flex:none;width:32px;height:32px;margin:0 -10px;border:0;border-radius:9px;background:none;display:grid;place-items:center;padding:0}
-.entry:not(:hover)>.unhide:not(:focus-visible) svg:last-child,.entry:hover>.unhide svg:first-child,.unhide:focus-visible svg:first-child{display:none}
+.hidden-entry>span,.hidden-entry>svg,.hidden-entry>.toggle svg:first-child:not(:last-child){opacity:.45}
+.toggle{flex:none;width:32px;height:32px;margin:0 -10px;border:0;border-radius:9px;background:none;display:grid;place-items:center;padding:0}
+.entry:not(:hover)>.toggle:not(:focus-visible) svg:last-child:not(:first-child),.entry:hover>.toggle svg:first-child:not(:last-child),.toggle:focus-visible svg:first-child:not(:last-child){display:none}
+/* On a folder it appears between the arrow and the name. It stays in the page, so you can get to it with the keyboard. */
+summary>.toggle{width:26px;height:26px;margin:0;background:var(--rule);border-radius:7px}
+summary:not(:hover)>.toggle:not(:focus-visible){position:absolute;opacity:0;pointer-events:none}
+summary:hover{background:var(--band)}
 details>:not(summary){margin-left:22px}
 summary{cursor:pointer;list-style:none}
 summary::-webkit-details-marker{display:none}
-details:not([open])>summary svg{transform:rotate(-90deg)}
+details:not([open])>summary>svg{transform:rotate(-90deg)}
 main{position:relative;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:8px}
-#strip{display:flex;overflow-x:auto;overflow-y:hidden;padding:3px;margin:-3px}
+#strip{grid-area:1/1;display:flex;overflow-x:auto;overflow-y:hidden;padding:3px;margin:-3px}
 .panel{flex:none;background:var(--card);border:2px solid var(--ink);border-radius:22px;padding:12px;display:grid;grid-template-rows:auto auto minmax(0,1fr)}
 .panel:focus-within{border-color:var(--now);box-shadow:0 0 0 1px var(--now)}
 .bar{display:flex;gap:4px;background:var(--file);border-radius:14px;padding:4px}
@@ -79,8 +83,11 @@ h2 small{font-weight:400;font-size:14px}
 .divider{flex:none;width:24px;display:grid;place-items:center;cursor:col-resize;touch-action:none;border-radius:8px}
 .divider::before{content:"";width:10px;height:80px;border-radius:5px;background:var(--ink)}
 /* Comments. Sizes and colours are from boards H to I2 in Penpot. */
-.file-comment{z-index:1;align-self:end;justify-self:end;margin:12px;width:40px;height:40px;border:0;border-radius:11px;background:var(--tool);display:grid;place-items:center;padding:0}
-.file-comment svg,#send svg{width:24px;height:24px}
+.file-comment{z-index:1;align-self:end;justify-self:end;margin:12px}
+/* In line with the circles of the timeline, which start 38px from its top. */
+#general-comment{margin-top:38px}
+.file-comment,#general-comment{width:40px;height:40px;border:0;border-radius:11px;background:var(--tool);display:grid;place-items:center;padding:0}
+.file-comment svg,#general-comment svg,#send svg{width:24px;height:24px}
 .line-comment{position:absolute;left:5px;bottom:1px;width:22px;height:20px;border:0;border-radius:6px;background:var(--mark);color:var(--markink);display:grid;place-items:center;padding:0}
 .line-comment svg{width:14px;height:14px}
 .reach{position:absolute;left:15px;top:0;bottom:0;width:2px;background:var(--mark)}
@@ -89,6 +96,8 @@ h2 small{font-weight:400;font-size:14px}
 .reach.last::after{content:"";position:absolute;left:-5px;bottom:-6px;width:12px;height:12px;border-radius:50%;background:inherit}
 .comment{background:var(--file);border:2px solid var(--ink);border-radius:14px;padding:0 10px 10px;font:14px/1.4 Inter,system-ui,sans-serif}
 .panel>.comment{align-self:end;max-height:100%;z-index:1}
+/* The one on the whole PR floats above its icon, and reaches a little below the panels. See board J in Penpot. */
+main>.comment{grid-area:1/1;place-self:end;width:min(420px,100%);max-height:100%;margin-bottom:-16px;z-index:2;overflow:auto}
 .comment.inline{position:sticky;left:6px;z-index:3;width:calc(100cqw - 12px);margin:4px 0}
 .grip{height:22px;display:grid;place-items:center;cursor:row-resize;touch-action:none;border-radius:8px}
 .grip::before{content:"";width:48px;height:5px;border-radius:3px;background:var(--ink);margin-bottom:6px}
@@ -109,7 +118,8 @@ h2 small{font-weight:400;font-size:14px}
 #send{flex:none;align-self:end;margin-top:14px;width:44px;height:44px;border:0;border-radius:11px;display:grid;place-items:center;padding:0}
 #tip{position:fixed;z-index:9;pointer-events:none;background:var(--del);color:var(--ink);border:2px solid var(--delmark);border-radius:7px;padding:2px 7px;font:12px/18px var(--mono);white-space:pre-wrap;max-width:min(460px,calc(100vw - 16px));max-height:50vh;overflow:hidden}
 #tip[hidden]{display:none}
-footer{text-align:center}
+footer{grid-area:2/1;text-align:center;display:grid;grid-template-columns:minmax(0,1fr) auto}
+h1{grid-column:1/-1}
 nav{position:relative;display:flex;gap:18px;overflow-x:auto;padding:36px 16px 0;justify-content:safe center}
 nav button{flex:none;width:44px;height:44px;border:0;background:none;padding:0;position:relative;display:grid;place-items:center}
 nav i{display:grid;place-items:center;font:700 13px/1 Inter,system-ui,sans-serif;width:22px;height:22px;border-radius:50%;border:2px solid var(--ink);background:var(--dot)}

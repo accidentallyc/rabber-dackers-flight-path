@@ -117,6 +117,13 @@ Feature: Review Pane's Onion Diff Feature
             Then I see a diff panel for "hello.txt"
             And I see a diff panel for "goodbye.txt"
 
+        Scenario: Pinned diff panels stay on the left
+            Given I am on commit "aaa1"
+            And I press the pin toggle on the diff panel for "hello.txt"
+            When I move to commit "bbb2"
+            Then the diff panel for "hello.txt" is on the left
+            And the diff panel for "goodbye.txt" is to the right of it
+
     Rule: A diff panel plays when more than 50% of it is visible on screen
 
         Background:

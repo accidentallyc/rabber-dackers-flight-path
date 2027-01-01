@@ -71,7 +71,7 @@ const markerOf = ({ sign, commit, when, text }, onion, go) => {
   marker.type = 'button';
   marker.innerHTML = icon(sign);
   marker.setAttribute('aria-label', when === 'now' ? `This commit deleted "${text}"`
-    : `Commit ${onion.history[commit].hash} ${sign === '+' ? 'adds' : 'deletes'} text here. Go to it.`);
+    : `Commit ${onion.history[commit].short} ${sign === '+' ? 'adds' : 'deletes'} text here. Go to it.`);
   if (when !== 'now') marker.onclick = () => go(commit);
   if (text) {
     marker.onmouseenter = marker.onfocus = () => showTip(marker, text);

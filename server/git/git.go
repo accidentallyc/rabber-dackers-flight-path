@@ -27,7 +27,8 @@ type Branch struct {
 
 // Commit is one commit of a PR.
 type Commit struct {
-	Hash    string `json:"hash"`
+	Hash    string `json:"hash"`  // the full one. A tag can have the name of a short one, and git then picks the tag
+	Short   string `json:"short"` // only to show
 	Message string `json:"message"`
 }
 
@@ -85,7 +86,7 @@ func (r Repo) Range(ctx context.Context, target, branch string) (Range, error) {
 	}
 	in := Range{Tip: strings.TrimSpace(out), Commits: []Commit{}}
 	out, err = r.output(ctx, "log", "--first-parent", "--reverse", "--no-show-signature", "--no-color",
-		"--format=%h%x00%P%x00%s", "--end-of-options", in.Tip, "^"+target, "--")
+		"--format=%H%x00%h%x00%P%x00%s", "--end-of-options", in.Tip, "^"+target, "--")
 	if err != nil {
 		return Range{}, err
 	}
@@ -93,18 +94,18 @@ func (r Repo) Range(ctx context.Context, target, branch string) (Range, error) {
 		if line == "" {
 			continue
 		}
-		part := strings.SplitN(line, "\x00", 3)
-		if len(part) != 3 {
+		part := strings.SplitN(line, "\x00", 4)
+		if len(part) != 4 {
 			return Range{}, fmt.Errorf("unexpected line from git log: %q", line)
 		}
 		if in.Base == "" {
-			if in.Base, _, _ = strings.Cut(part[1], " "); in.Base == "" { // the first commit ever starts from nothing
+			if in.Base, _, _ = strings.Cut(part[2], " "); in.Base == "" { // the first commit ever starts from nothing
 				if in.Base, err = r.emptyTree(ctx); err != nil {
 					return Range{}, err
 				}
 			}
 		}
-		in.Commits = append(in.Commits, Commit{part[0], part[2]})
+		in.Commits = append(in.Commits, Commit{part[0], part[1], part[3]})
 	}
 	if in.Base == "" { // no commits of its own
 		in.Base = in.Tip
@@ -112,13 +113,14 @@ func (r Repo) Range(ctx context.Context, target, branch string) (Range, error) {
 	return in, nil
 }
 
-// FullHash gives the full hash of a commit, from the short one in a Commit.
-func (r Repo) FullHash(ctx context.Context, short string) (string, error) {
-	if short == "" || strings.Trim(short, "0123456789abcdef") != "" { // so a name or an option never gets here
-		return "", errors.New("no such commit")
+// HasCommit says if there is a commit with this full hash. Anything else is refused, such as a short hash or a name.
+func (r Repo) HasCommit(ctx context.Context, hash string) bool {
+	isFull := len(hash) == 40 || len(hash) == 64 // SHA-1 or SHA-256
+	if !isFull || strings.Trim(hash, "0123456789abcdef") != "" {
+		return false
 	}
-	out, err := r.output(ctx, "rev-parse", "--verify", "--end-of-options", short+"^{commit}")
-	return strings.TrimSpace(out), err
+	_, err := r.output(ctx, "cat-file", "-e", hash+"^{commit}")
+	return err == nil
 }
 
 func (r Repo) emptyTree(ctx context.Context) (string, error) {
@@ -139,7 +141,7 @@ func (r Repo) DiffAll(ctx context.Context, in Range, read func(io.Reader) error)
 
 // DiffEach streams the diff of every commit in the range, one after another. Each starts with patch.CommitMark.
 func (r Repo) DiffEach(ctx context.Context, in Range, read func(io.Reader) error) error {
-	args := append([]string{"log", "--first-parent", "-m", "--reverse", "--no-show-signature", "--no-notes", "--format=" + mark + "%h"}, diffArgs...)
+	args := append([]string{"log", "--first-parent", "-m", "--reverse", "--no-show-signature", "--no-notes", "--format=" + mark + "%H"}, diffArgs...)
 	args = append(args, "-n", strconv.Itoa(len(in.Commits)), in.Tip, "--")
 	if len(in.Commits) == 0 {
 		return nil

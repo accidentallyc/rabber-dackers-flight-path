@@ -29,7 +29,7 @@ func testRepo(t *testing.T) (repo git.Repo, head string) {
 	for _, args := range [][]string{
 		{"init", "-q", "-b", "master"},
 		{"-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", "x"},
-		{"rev-parse", "--short", "HEAD"},
+		{"rev-parse", "HEAD"},
 	} {
 		out, err := exec.Command("git", append([]string{"-C", repo.Folder}, args...)...).CombinedOutput()
 		if err != nil {

@@ -206,12 +206,12 @@ addEventListener('scroll', hideTip, true);
 
 // --- The timeline: one circle for each commit in the PR, then ALL ---
 const drawTimeline = () => {
-  const stops = [...onion.history.slice(1), { hash: 'ALL', letter: 'A', message: 'Every commit squashed into one' }];
-  dots = stops.map(({ hash, letter, message }, i) => {
+  const stops = [...onion.history.slice(1), { short: 'ALL', letter: 'A', message: 'Every commit squashed into one' }];
+  dots = stops.map(({ short, letter, message }, i) => {
     const dot = el('button');
     dot.type = 'button';
-    dot.setAttribute('aria-label', `${hash}: ${message}`);
-    dot.append(el('i', '', letter), el('span', '', hash));
+    dot.setAttribute('aria-label', `${short}: ${message}`);
+    dot.append(el('i', '', letter), el('span', '', short));
     dot.onclick = () => go(i + 1);
     dot.message = message;
     return dot;

@@ -43,7 +43,7 @@ export default {
     ok(await plays(page, 'hello.txt', want), 'hello.txt ends on the wrong text');
     ok(await page.locator('.marker.past').count() && await page.locator('.marker.future').count(), 'no markers');
     await shot(page, 'commit-3');
-    const hash = await page.evaluate(() => onionDiff.history[4].hash);
+    const hash = await page.evaluate(() => onionDiff.history[4].short);
     await page.locator(`.marker[aria-label*="${hash}"]`).first().click();
     equal(await selected(page), hash, 'selected after pressing a future marker');
   },

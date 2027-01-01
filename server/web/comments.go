@@ -30,7 +30,7 @@ func sameOrigin(next http.Handler) http.Handler {
 type written struct {
 	Branch    string `json:"branch"` // refs, like the review that it was written in
 	Target    string `json:"target"`
-	Commit    string `json:"commit"` // the hash from the review. For ALL, that of the newest commit
+	Commit    string `json:"commit"` // the full hash from the review. For ALL, that of the newest commit
 	OnAll     bool   `json:"onAll"`
 	File      string `json:"file"`
 	FirstLine int    `json:"firstLine"` // both are 0 for the whole file
@@ -47,11 +47,10 @@ func check(ctx context.Context, repo git.Repo, c written) (github.Comment, error
 	if strings.TrimSpace(c.Text) == "" {
 		return github.Comment{}, errors.New("the comment is empty")
 	}
-	commit, err := repo.FullHash(ctx, c.Commit)
-	if err != nil {
-		return github.Comment{}, err
+	if !repo.HasCommit(ctx, c.Commit) {
+		return github.Comment{}, errors.New("no such commit")
 	}
-	return github.Comment{Branch: branch.Name, Target: target.Name, Commit: commit, OnAll: c.OnAll,
+	return github.Comment{Branch: branch.Name, Target: target.Name, Commit: c.Commit, OnAll: c.OnAll,
 		File: c.File, FirstLine: c.FirstLine, LastLine: c.LastLine, Text: c.Text}, nil
 }
 

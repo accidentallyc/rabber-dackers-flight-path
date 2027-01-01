@@ -4,6 +4,7 @@ import (
 	"context"
 	"os/exec"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -35,5 +36,32 @@ func TestBranchList(t *testing.T) {
 func TestNotARepository(t *testing.T) {
 	if _, err := Open(context.Background(), t.TempDir()); err == nil {
 		t.Error("no error")
+	}
+}
+
+// Someone who can push tags could otherwise show other code, or move your comment to another commit.
+func TestATagNamedLikeACommitIsNotUsed(t *testing.T) {
+	dir := t.TempDir()
+	run := func(args ...string) string {
+		out, err := exec.Command("git", append([]string{"-C", dir, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"}, args...)...).CombinedOutput()
+		if err != nil {
+			t.Fatalf("%v: %s", args, out)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	run("init", "-q", "-b", "master")
+	run("commit", "-q", "--allow-empty", "-m", "decoy")
+	run("checkout", "-q", "-b", "feature")
+	run("commit", "-q", "--allow-empty", "-m", "real")
+	real, short := run("rev-parse", "HEAD"), run("rev-parse", "--short", "HEAD")
+	run("tag", short, "master")
+
+	repo := Repo{dir}
+	in, err := repo.Range(context.Background(), "refs/heads/master", "refs/heads/feature")
+	if err != nil || len(in.Commits) != 1 || in.Commits[0].Hash != real {
+		t.Errorf("got %v, %v, want %s", in.Commits, err, real)
+	}
+	if !repo.HasCommit(context.Background(), real) || repo.HasCommit(context.Background(), short) {
+		t.Error("only the full hash should be a commit")
 	}
 }

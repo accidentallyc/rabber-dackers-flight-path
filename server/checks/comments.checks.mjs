@@ -104,6 +104,21 @@ export default {
     await page.waitForFunction(() => document.querySelector('.comment.inline')?.nextElementSibling.num.querySelector('.line-comment'));
     equal(await panel.locator('textarea').inputValue(), 'typo', 'text in the box, after coming back to its commit');
   },
+  'the message box on a line fits beside the scrollbar, also when the file scrolls right': async ({ open, ok, equal, shot }) => {
+    const page = await withServer(open, undefined, { viewport: { width: 1100, height: 500 } });
+    await load(page, 'feature/one');
+    const panel = panelOf(page, 'hello.txt'), file = panel.locator('.file');
+    await openOnLine(page, panel, 2);
+    const gaps = () => file.evaluate(f => {
+      const box = f.querySelector('.comment').getBoundingClientRect(), left = f.getBoundingClientRect().left;
+      return [box.left - left, left + f.clientWidth - box.right].map(Math.round);
+    });
+    ok(await file.evaluate(f => f.offsetWidth > f.clientWidth && f.scrollWidth > f.clientWidth), 'the file has no scrollbar, or no long line');
+    equal(await gaps(), [6, 6], 'space left and right of the box');
+    await file.evaluate(f => { f.scrollLeft = f.scrollWidth; });
+    equal(await gaps(), [6, 6], 'space left and right of the box, scrolled right');
+    await shot(page, 'box-beside-the-scrollbar');
+  },
   'commenting on a few lines': async ({ open, ok, equal, shot }) => {
     const page = await withServer(open);
     await load(page, 'feature/one');

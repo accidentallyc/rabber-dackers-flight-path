@@ -43,7 +43,8 @@ main{position:relative;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:8p
 h2{font-size:16px;margin:8px 10px;display:flex;flex-wrap:wrap;gap:0 14px;align-items:baseline}
 h2 small{font-weight:400;font-size:14px}
 .file,.file-comment,.panel>.comment{grid-area:3/1}
-.file{contain:strict;container-type:inline-size;background:var(--file);border-radius:14px;overflow:auto;overscroll-behavior:contain;font:14px/22px var(--mono);padding:8px 0;outline:0;overflow-anchor:none}
+/* Always keeps room for the scrollbar. Without it 100cqw also counts the scrollbar, and the message box on a line ends underneath it. */
+.file{contain:strict;container-type:inline-size;scrollbar-gutter:stable;background:var(--file);border-radius:14px;overflow:auto;overscroll-behavior:contain;font:14px/22px var(--mono);padding:8px 0;outline:0;overflow-anchor:none}
 /* As wide as the longest line, so that no row ends early and takes its line number along when the file scrolls right. */
 .rows{width:max-content;min-width:100%}
 .row{position:relative;display:flex;height:22px;transition:height var(--spatial)}

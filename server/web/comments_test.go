@@ -43,12 +43,18 @@ func testRepo(t *testing.T) (repo git.Repo, head string) {
 func TestOnlyThePageCanComment(t *testing.T) {
 	repo, head := testRepo(t)
 	good := `{"branch":"refs/heads/master","target":"refs/heads/master","commit":"` + head + `","file":"a","text":"typo"}`
+	general := `{"branch":"refs/heads/master","target":"refs/heads/master","onPR":true,"text":"Nice work"}`
 	for _, c := range []struct {
 		origin, path, body string
 		status, posted     int
 	}{
 		{"http://localhost:4400", "/api/comment", good, http.StatusNoContent, 1},
 		{"http://localhost:4400", "/api/flight-review", "[" + good + "," + good + "]", http.StatusOK, 2},
+		{"http://localhost:4400", "/api/comment", general, http.StatusNoContent, 1},
+		{"https://evil.example", "/api/comment", general, http.StatusForbidden, 0},
+		{"http://localhost:4400", "/api/comment", strings.Replace(general, "Nice work", " ", 1), http.StatusBadRequest, 0},
+		{"http://localhost:4400", "/api/comment", strings.Replace(general, "true", `true,"file":"a"`, 1), http.StatusBadRequest, 0},
+		{"http://localhost:4400", "/api/comment", strings.Replace(good, `"a"`, `""`, 1), http.StatusBadRequest, 0},
 		{"", "/api/comment", good, http.StatusForbidden, 0},
 		{"null", "/api/comment", good, http.StatusForbidden, 0},
 		{"https://evil.example", "/api/comment", good, http.StatusForbidden, 0},

@@ -31,6 +31,7 @@ type written struct {
 	Target    string `json:"target"`
 	Commit    string `json:"commit"` // the full hash from the review. For ALL, that of the newest commit
 	OnAll     bool   `json:"onAll"`
+	OnPR      bool   `json:"onPR"` // it is about the whole PR. Then it has no commit, file or lines
 	File      string `json:"file"`
 	FirstLine int    `json:"firstLine"` // both are 0 for the whole file
 	LastLine  int    `json:"lastLine"`
@@ -45,6 +46,15 @@ func check(ctx context.Context, repo git.Repo, c written) (github.Comment, error
 	}
 	if strings.TrimSpace(c.Text) == "" {
 		return github.Comment{}, errors.New("the comment is empty")
+	}
+	if c.OnPR {
+		if c.File != "" {
+			return github.Comment{}, errors.New("a comment on the whole PR can't have a file")
+		}
+		return github.Comment{Branch: branch.Name, Target: target.Name, OnPR: true, Text: c.Text}, nil
+	}
+	if c.File == "" {
+		return github.Comment{}, errors.New("the comment has no file")
 	}
 	if !repo.HasCommit(ctx, c.Commit) {
 		return github.Comment{}, errors.New("no such commit")

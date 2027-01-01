@@ -18,18 +18,22 @@ type API interface {
 // Client puts comments on PRs.
 type Client struct{ API API }
 
-// Comment is one comment, on a whole file or on lines in it.
+// Comment is one comment: on the whole PR, on a whole file, or on lines in it.
 type Comment struct {
 	Branch, Target string // names, without the remote
 	Commit         string // the full hash of the commit it was written on
 	OnAll          bool   // it was written on ALL, so Commit is the newest one
+	OnPR           bool   // it is about the whole PR, so it has no commit, file or lines
 	File           string
 	// The lines of the file after Commit. Both are 0 for the whole file, and the same for one line.
 	FirstLine, LastLine int
 	Text                string
 }
 
-func (c Comment) onWholeFile() bool { return c.LastLine == 0 }
+func (c Comment) onWholeFile() bool { return !c.OnPR && c.LastLine == 0 }
+
+// inReview says if the comment goes out together with others, as one gh-review.
+func (c Comment) inReview() bool { return c.OnAll && !c.OnPR }
 
 // Single posts one comment on its own.
 func (c Client) Single(ctx context.Context, comment Comment) error {
@@ -37,24 +41,28 @@ func (c Client) Single(ctx context.Context, comment Comment) error {
 	if err != nil {
 		return err
 	}
-	return c.single(ctx, pr, comment)
+	if comment.OnPR {
+		return c.onPR(ctx, pr, comment.Text)
+	}
+	return c.single(ctx, pathOf(pr), comment)
 }
 
 // Flush posts every held comment, and reports on each one as soon as it is known. The index is its place in comments.
 //
 // Comments written on ALL go in one gh-review. Comments written on one commit go one by one, because a gh-review is
-// always on one commit and each comment stays on the commit that it was written on.
+// always on one commit and each comment stays on the commit that it was written on. Comments on the whole PR go one by
+// one too, because they are not part of a diff.
 func (c Client) Flush(ctx context.Context, comments []Comment, report func(index int, problem error)) {
 	type key struct{ branch, target, commit string }
 	onAll := map[key][]int{}
 	for i, comment := range comments {
-		if comment.OnAll {
+		if comment.inReview() {
 			k := key{comment.Branch, comment.Target, comment.Commit}
 			onAll[k] = append(onAll[k], i)
 		}
 	}
 	for i, comment := range comments {
-		if !comment.OnAll {
+		if !comment.inReview() {
 			report(i, c.Single(ctx, comment))
 			continue
 		}
@@ -76,8 +84,10 @@ func (c Client) Flush(ctx context.Context, comments []Comment, report func(index
 
 const pulls = "repos/{owner}/{repo}/pulls"
 
-// findPR gives the path of the open PR of a branch. Flight Path itself only knows branches.
-func (c Client) findPR(ctx context.Context, branch, target string) (string, error) {
+func pathOf(pr int) string { return fmt.Sprintf("%s/%d", pulls, pr) }
+
+// findPR gives the number of the open PR of a branch. Flight Path itself only knows branches.
+func (c Client) findPR(ctx context.Context, branch, target string) (int, error) {
 	var open []struct {
 		Number int `json:"number"`
 		Base   struct {
@@ -85,18 +95,18 @@ func (c Client) findPR(ctx context.Context, branch, target string) (string, erro
 		} `json:"base"`
 	}
 	if err := c.API.Call(ctx, "GET", pulls+"?state=open&per_page=100&head={owner}:"+url.QueryEscape(branch), nil, &open); err != nil {
-		return "", err
+		return 0, err
 	}
 	if len(open) == 0 {
-		return "", fmt.Errorf("there is no open PR for %s", branch)
+		return 0, fmt.Errorf("there is no open PR for %s", branch)
 	}
 	for _, pr := range open {
 		// A branch with one PR can be reviewed against any target. With more PRs, only the target tells them apart.
 		if len(open) == 1 || pr.Base.Ref == target {
-			return fmt.Sprintf("%s/%d", pulls, pr.Number), nil
+			return pr.Number, nil
 		}
 	}
-	return "", fmt.Errorf("%s has %d open PRs, and none of them goes to %s", branch, len(open), target)
+	return 0, fmt.Errorf("%s has %d open PRs, and none of them goes to %s", branch, len(open), target)
 }
 
 // place is where a comment goes, the way that GitHub wants it.
@@ -126,6 +136,12 @@ func placeOf(c Comment) place {
 	return p
 }
 
+// onPR posts a comment in the conversation of a PR. GitHub counts every PR as an issue too, and this is a comment on an issue:
+// https://docs.github.com/en/rest/issues/comments#create-an-issue-comment
+func (c Client) onPR(ctx context.Context, pr int, text string) error {
+	return c.API.Call(ctx, "POST", fmt.Sprintf("repos/{owner}/{repo}/issues/%d/comments", pr), map[string]string{"body": text}, nil)
+}
+
 func (c Client) single(ctx context.Context, pr string, comment Comment) error {
 	return c.API.Call(ctx, "POST", pr+"/comments", struct {
 		place
@@ -141,10 +157,11 @@ type newReview struct {
 
 // review posts comments that were written on the same ALL as one gh-review. Either all of them arrive, or none.
 func (c Client) review(ctx context.Context, comments []Comment) error {
-	pr, err := c.findPR(ctx, comments[0].Branch, comments[0].Target)
+	number, err := c.findPR(ctx, comments[0].Branch, comments[0].Target)
 	if err != nil {
 		return err
 	}
+	pr := pathOf(number)
 	review := newReview{Commit: comments[0].Commit}
 	var onFiles []Comment
 	for _, comment := range comments {

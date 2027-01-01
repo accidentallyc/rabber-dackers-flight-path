@@ -1,5 +1,5 @@
 // Connects the nav pane, the server and the review pane.
-import { $ } from './motion.js';
+import { $, move, spatial } from './motion.js';
 import { createOnion } from './onion.js';
 import { events } from './stream.js';
 import * as explorer from './explorer.js';
@@ -16,13 +16,19 @@ const say = (text, busy) => {
 };
 const setLoading = on => document.body.classList.toggle('loading', on);
 
-let timer = 0, stream = new AbortController();
-const change = choice => {
+let timer = 0, stream = new AbortController(), chosen = null;
+const change = (choice, grace = GRACE) => {
+  chosen = choice;
   setLoading(true);
   say(`Loading ${choice.branch.name}`, true);
   clearTimeout(timer);
   stream.abort(); // whatever is still loading is not wanted any more
-  timer = setTimeout(() => load(choice), GRACE);
+  timer = setTimeout(() => load(choice), grace);
+};
+// Loads the same branch again, to pick up what was fetched since. Simple on purpose: it starts at ALL, like any load.
+$('refresh').onclick = () => {
+  move($('refresh').firstChild, [{ transform: 'none' }, { transform: 'rotate(1turn)' }], spatial);
+  change(chosen, 0);
 };
 
 const load = async ({ branch, target }) => {

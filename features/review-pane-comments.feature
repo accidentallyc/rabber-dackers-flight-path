@@ -17,6 +17,7 @@ Feature: Review Pane's Onion Diff Feature
             Then a message icon appears beside the line number 2
             When I click the message icon
             Then the message box opens right above line 2
+            And line 2 and every line below it are pushed down, so the box covers no text
 
         Scenario: Commenting on a few lines
             Given the diff panel for "hello.txt" has loaded

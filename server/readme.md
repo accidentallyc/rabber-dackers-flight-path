@@ -4,7 +4,7 @@ Runs on your computer, reads a git repository there, and serves the review pane.
 
 ## 1. Install Go
 
-You need Go 1.22 or newer.
+You need Go 1.22 or newer, and git 2.41 or newer. Check git with `git --version`.
 
 | | |
 | --- | --- |

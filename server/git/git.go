@@ -125,7 +125,7 @@ var diffArgs = []string{"-p", "-U0", "--inter-hunk-context=3", "--no-color", "--
 // DiffAll streams the diff of the whole range, squashed into one.
 func (r Repo) DiffAll(ctx context.Context, in Range, read func(io.Reader) error) error {
 	args := append([]string{"diff"}, diffArgs...)
-	return r.stream(ctx, read, append(args, in.Base, in.Tip, "--")...)
+	return r.diff(ctx, read, append(args, in.Base, in.Tip, "--")...)
 }
 
 // DiffEach streams the diff of every commit in the range, one after another. Each starts with patch.CommitMark.
@@ -135,7 +135,21 @@ func (r Repo) DiffEach(ctx context.Context, in Range, read func(io.Reader) error
 	if len(in.Commits) == 0 {
 		return nil
 	}
-	return r.stream(ctx, read, args...)
+	return r.diff(ctx, read, args...)
+}
+
+// diff always shows the code, whatever .gitattributes says (F2a). Otherwise a branch could hide its own changes from
+// the reviewer, and a review would depend on what is checked out. So git reads the attributes from an empty tree.
+func (r Repo) diff(ctx context.Context, read func(io.Reader) error, args ...string) error {
+	empty, err := r.emptyTree(ctx)
+	if err != nil {
+		return err
+	}
+	err = r.stream(ctx, read, append([]string{"--attr-source=" + empty}, args...)...)
+	if err != nil && strings.Contains(err.Error(), "unknown option: --attr-source") {
+		return errors.New("git is too old, version 2.41 or newer is needed")
+	}
+	return err
 }
 
 // mark is patch.CommitMark as git writes it in a format.

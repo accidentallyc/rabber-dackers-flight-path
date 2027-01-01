@@ -150,6 +150,18 @@ func TestAFileThatEndsBinary(t *testing.T) {
 		"patch commit-BASE..a=2 a 1>2", "patch a=2..a=0 a no text", "done")
 }
 
+// The branch is checked out here, because git reads .gitattributes from the files that are checked out.
+func TestGitattributesCanNotHideAFile(t *testing.T) {
+	t.Parallel()
+	r := repo(t, "write a=1", "branch feature", "write .gitattributes=* -diff", "write a=2")
+	check(t, r,
+		"commit .gitattributes=* -diff", "commit a=2",
+		"text .gitattributes=", "patch commit-BASE..commit-ALL .gitattributes >* -diff",
+		"text a=1", "patch commit-BASE..commit-ALL a 1>2",
+		"patch commit-BASE...gitattributes=* -diff .gitattributes >* -diff",
+		"patch .gitattributes=* -diff..a=2 a 1>2", "done")
+}
+
 // Plays every commit of this repository, and compares each text with what git has.
 func TestThisRepository(t *testing.T) {
 	t.Parallel()

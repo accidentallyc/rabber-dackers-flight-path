@@ -108,3 +108,48 @@ Feature: Nav Pane
             When I press the unhide icon
             Then I see a diff panel for "goodbye.txt"
             And "goodbye.txt" is as opaque as "hello.txt"
+
+    Rule: I can hide and unhide a folder from the changed files section
+        # A hidden folder also hides the files that are added to it later.
+        # Hiding a folder and hiding a file are two separate things. I only see a file when neither the file nor its folder is hidden
+
+        Background:
+            Given I am reviewing "feature/one" against "master"
+            And "folder/a.txt" and "folder/b.txt" are different between the two branches
+            And I see the changed files as a tree
+            And ALL is selected
+
+        Scenario: Hovering over a folder that is not hidden
+            When I hover over "folder" in the changed files section
+            # Next to the arrow that opens and closes the folder, so that one keeps working
+            Then a hide icon appears on its row
+
+        Scenario: Hiding a folder
+            Given I am hovering over "folder" in the changed files section
+            When I press the hide icon
+            Then I don't see a diff panel for "folder/a.txt" or "folder/b.txt"
+            And "folder" and the files in it are less opaque
+
+        Scenario: A file that is added to a hidden folder later
+            Given I hid "folder"
+            When a new commit that adds "folder/c.txt" is loaded
+            Then I don't see a diff panel for "folder/c.txt"
+
+        Scenario: Hovering over a hidden folder
+            Given I hid "folder"
+            When I hover over "folder" in the changed files section
+            Then an unhide icon appears on its row
+
+        Scenario: Unhiding a folder
+            Given I hid "folder"
+            When I press the unhide icon of "folder"
+            Then I see a diff panel for "folder/a.txt" and "folder/b.txt"
+
+        Scenario: A file that I hid before its folder stays hidden when I unhide the folder
+            Given I hid "folder/a.txt"
+            And then I hid "folder"
+            When I press the unhide icon of "folder"
+            Then I see a diff panel for "folder/b.txt"
+            But I don't see a diff panel for "folder/a.txt"
+            When I press the unhide icon of "folder/a.txt"
+            Then I see a diff panel for "folder/a.txt"

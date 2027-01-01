@@ -3,5 +3,5 @@ import assert from 'node:assert/strict';
 import { split } from './bill.js';
 
 test('everyone pays the same', () => {
-  assert.deepEqual(split(90, 3), [30, 30, 30]);
+  assert.deepEqual(split(9000, 3), [3000, 3000, 3000]);
 });

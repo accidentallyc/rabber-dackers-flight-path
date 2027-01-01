@@ -6,10 +6,11 @@ import (
 	"testing"
 
 	"flightpath/git"
+	"flightpath/github"
 )
 
 func TestOnlyThisComputerAndKnownBranches(t *testing.T) {
-	handler := Handler(git.Repo{Folder: t.TempDir()})
+	handler := Handler(git.Repo{Folder: t.TempDir()}, github.Client{})
 	for url, want := range map[string]int{
 		"http://localhost:4400/":                                      http.StatusOK,
 		"http://127.0.0.1:4400/":                                      http.StatusOK,

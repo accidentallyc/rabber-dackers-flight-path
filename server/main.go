@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"flightpath/git"
+	"flightpath/github"
 	"flightpath/patch"
 	"flightpath/web"
 )
@@ -47,6 +48,6 @@ func serve(folder string, port int) error {
 		return err
 	}
 	fmt.Printf("Reviewing %s\nOpen http://%s\nPress Ctrl+C to stop\n", repo.Folder, listener.Addr())
-	server := http.Server{Handler: web.Handler(repo), ReadHeaderTimeout: 10 * time.Second}
+	server := http.Server{Handler: web.Handler(repo, github.Client{API: github.Gh{Folder: repo.Folder}}), ReadHeaderTimeout: 10 * time.Second}
 	return server.Serve(listener)
 }

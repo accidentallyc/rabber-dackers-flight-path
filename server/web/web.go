@@ -1,4 +1,4 @@
-// Package web serves the page, and streams reviews to it.
+// Package web serves the page, streams reviews to it, and takes its comments.
 package web
 
 import (
@@ -10,6 +10,7 @@ import (
 	"net/http"
 
 	"flightpath/git"
+	"flightpath/github"
 	"flightpath/review"
 )
 
@@ -17,7 +18,7 @@ import (
 var files embed.FS
 
 // Handler answers everything the page asks for.
-func Handler(repo git.Repo) http.Handler {
+func Handler(repo git.Repo, hub github.Client) http.Handler {
 	page, err := fs.Sub(files, "page")
 	if err != nil {
 		panic(err) // the page is part of the program, so this can't happen
@@ -26,7 +27,9 @@ func Handler(repo git.Repo) http.Handler {
 	mux.Handle("GET /", http.FileServerFS(page))
 	mux.HandleFunc("GET /api/branches", func(w http.ResponseWriter, r *http.Request) { branches(w, r, repo) })
 	mux.HandleFunc("GET /api/review", func(w http.ResponseWriter, r *http.Request) { stream(w, r, repo) })
-	return localOnly(mux)
+	mux.HandleFunc("POST /api/comment", func(w http.ResponseWriter, r *http.Request) { comment(w, r, repo, hub) })
+	mux.HandleFunc("POST /api/flight-review", func(w http.ResponseWriter, r *http.Request) { flush(w, r, repo, hub) })
+	return localOnly(sameOrigin(mux))
 }
 
 // localOnly refuses other host names. Without it, a website could point its own name at this computer and read the code.

@@ -109,6 +109,8 @@ export const createContent = ({ ALL, indexOf, onAll }) => {
   return {
     add, textAt, placed, baseOf, markersAt,
     get complete() { return complete; },
+    /** Says if the patch of commit i is here. */
+    has: i => patches.has(i),
     /** Says if this is enough to show commit i. */
     covers: i => onAll === (i === ALL),
   };

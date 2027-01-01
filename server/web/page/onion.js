@@ -40,12 +40,14 @@ export const createOnion = () => {
   /** Loads the content of a file, to show it on commit i. Nothing here holds on to it, so it is gone when the panel lets go. */
   const load = async (name, i, signal) => {
     const content = createContent({ ALL, indexOf, onAll: i === ALL });
-    const query = new URLSearchParams({ base, tip: history.at(-1).hash, file: name, of: i === ALL ? 'all' : 'commits' });
-    for await (const event of events('/api/content?' + query, { signal })) {
+    const query = new URLSearchParams({ base, tip: history.at(-1).hash, of: i === ALL ? 'all' : 'commits' });
+    for await (const event of events(`/api/content?${query}&file=${files.get(name).query}`, { signal })) {
       if (event.type === 'error') throw new Error(event.message);
       content.add(event);
     }
     if (!content.complete) throw new Error('The server stopped halfway');
+    // A change must never go missing without a word.
+    if (changes.some((files, k) => content.covers(k) && files.has(name) && !content.has(k))) throw new Error('A change of this file is missing');
     return content;
   };
 

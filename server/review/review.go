@@ -3,7 +3,11 @@ package review
 
 import (
 	"context"
+	"fmt"
 	"io"
+	"net/url"
+	"strings"
+	"unicode/utf8"
 
 	"flightpath/git"
 	"flightpath/patch"
@@ -28,6 +32,7 @@ type (
 	File struct {
 		Type   string `json:"type"` // "file"
 		File   string `json:"file"`
+		Query  string `json:"query"`            // the exact name, ready for the address that asks for the content
 		NoText bool   `json:"noText,omitempty"` // at commit-BASE it is binary or a submodule
 	}
 	// Change says that a file changed between two commits. The changes of commit-ALL come first.
@@ -81,19 +86,23 @@ func Stream(ctx context.Context, repo git.Repo, target, branch string, send func
 	}
 	defer texts.Close()
 
-	sent := map[string]bool{}
+	names := map[string]string{} // the exact name of each file, by how it is shown
 	sendChange := func(from, to string, f patch.File) error {
-		if !sent[f.Name] {
-			sent[f.Name] = true
+		shown := readable(f.Name)
+		if exact, known := names[shown]; known && exact != f.Name {
+			// The page would show one of them as the other, and a change must never go missing without a word.
+			return fmt.Errorf("two files have a name that looks like %s", shown)
+		} else if !known {
+			names[shown] = f.Name
 			_, isText, err := texts.At(in.Base, f.Name)
 			if err != nil {
 				return err
 			}
-			if err := send(File{"file", f.Name, !isText}); err != nil {
+			if err := send(File{"file", shown, url.QueryEscape(f.Name), !isText}); err != nil {
 				return err
 			}
 		}
-		c := Change{Type: "change", From: from, To: to, File: f.Name, NoText: f.NoText}
+		c := Change{Type: "change", From: from, To: to, File: shown, NoText: f.NoText}
 		if f.NoText && to != All { // nothing comes after ALL
 			if _, c.IsTextAfter, err = texts.At(to, f.Name); err != nil {
 				return err
@@ -124,6 +133,24 @@ func Stream(ctx context.Context, repo git.Repo, target, branch string, send func
 	return send(Done{"done"})
 }
 
+// readable writes the odd bytes of a name that isn't UTF-8 as \xe9. JSON would turn all of them into the same sign.
+func readable(name string) string {
+	if utf8.ValidString(name) {
+		return name
+	}
+	var out strings.Builder
+	for len(name) > 0 {
+		c, size := utf8.DecodeRuneInString(name)
+		if c == utf8.RuneError && size == 1 {
+			fmt.Fprintf(&out, `\x%02x`, name[0])
+		} else {
+			out.WriteString(name[:size])
+		}
+		name = name[size:]
+	}
+	return out.String()
+}
+
 // Content sends what a diff panel needs to play one file: its text at base, and then its patches up to tip.
 // That is either the one patch of ALL, or the patch of every commit that changed the file, because the markers need them all.
 func Content(ctx context.Context, repo git.Repo, base, tip, file string, onAll bool, send func(event any) error) error {
@@ -141,6 +168,9 @@ func Content(ctx context.Context, repo git.Repo, base, tip, file string, onAll b
 		return err
 	}
 	sendPatch := func(to string, f patch.File) error {
+		if f.Name != file { // git also gives what is in a folder with this name, when that took the place of the file
+			return nil
+		}
 		p := Patch{Type: "patch", To: to, Edits: f.Edits, NoText: f.NoText}
 		if f.NoText && to != All {
 			after, isText, err := texts.At(to, file)

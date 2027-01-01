@@ -66,6 +66,10 @@ writeFileSync(join(folder, 'z.txt'), 'the next file\n');
 git('add', 'z.txt');
 git('update-index', '--add', '--cacheinfo', `100644,${blob},two\nlines.txt`);
 git('commit', '-qm', 'Add a file name with a line break');
+git('checkout', '-qb', 'feature/odd-name', 'master');
+// Nor can every system have this one: it ends in a byte that is not UTF-8. It goes in through stdin, because Node can't pass it as an argument.
+execFileSync('git', ['-C', folder, 'update-index', '-z', '--index-info'], { input: Buffer.concat([Buffer.from(`100644 ${blob}\tcaf`), Buffer.from([0xe9]), Buffer.from('.txt\0')]) });
+git('commit', '-qm', 'Add a file name that is not UTF-8');
 
 
 git('checkout', '-q', 'master');

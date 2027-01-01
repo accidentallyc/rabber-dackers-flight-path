@@ -10,7 +10,7 @@ export default {
     equal(await page.locator('.panel').count(), 0, 'panels');
     ok(!await page.locator('#timeline').isVisible(), 'the timeline is visible');
     equal(await page.locator('#target').evaluate(s => s.selectedOptions[0].text), 'master', 'target');
-    equal(await page.locator('#branch option:not([hidden])').allTextContents(), ['feature/empty', 'feature/hide', 'feature/line-break', 'feature/one', 'feature/two', 'master'], 'branches');
+    equal(await page.locator('#branch option:not([hidden])').allTextContents(), ['feature/empty', 'feature/hide', 'feature/line-break', 'feature/odd-name', 'feature/one', 'feature/two', 'master'], 'branches');
   },
   'a branch loads after 2 seconds, at ALL': async ({ open, ok, equal, shot }) => {
     const page = await open();
@@ -74,6 +74,18 @@ export default {
     await go(page, 3);
     ok(await plays(page, 'hello.txt', 'hidden twice\n', 5000), 'the commit after it became text again');
   },
+  'a file name that is not UTF-8 shows its code, and a missing change is never silent': async ({ open, ok, shot }) => {
+    const page = await open(FAST);
+    await load(page, 'feature/odd-name');
+    ok(await plays(page, 'caf\\xe9.txt', 'odd name\n', 5000), 'the code does not show');
+    await page.route('**/api/content?*', async route => {
+      const response = await route.fetch();
+      await route.fulfill({ response, body: (await response.text()).split('\n').filter(line => !line.includes('"patch"')).join('\n') });
+    });
+    await go(page, 1);
+    await page.waitForFunction(() => document.querySelector('.panel h2').textContent.includes('A change of this file is missing'), null, { timeout: 5000 }).catch(() => ok(false, 'it says nothing'));
+    await shot(page, 'missing-change');
+  },
   'a line break in a file name does not stop the review': async ({ open, ok, shot }) => {
     const page = await open(FAST);
     await load(page, 'feature/line-break');
@@ -105,7 +117,7 @@ export default {
   'a branch without commits says so': async ({ open, ok, equal }) => {
     const page = await open(FAST);
     await load(page, 'feature/empty');
-    ok((await page.locator('#status').textContent()).includes("no commits that master doesn't have"), 'it says nothing');
+    await page.waitForFunction(() => document.querySelector('#status').textContent.includes("no commits that master doesn't have"), null, { timeout: 3000 }).catch(() => ok(false, 'it says nothing'));
     equal(await panels(page), [], 'panels');
   },
   'collapsing the panel moves everything left': async ({ open, ok, equal }) => {

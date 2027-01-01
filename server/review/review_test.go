@@ -2,6 +2,7 @@ package review
 
 import (
 	"context"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -12,6 +13,7 @@ import (
 )
 
 // repo makes a git repository from steps: "branch x", "checkout x", "merge x", or "write file=text" which also commits.
+// "index file=text" does the same without making the file, for names that not every system can have.
 func repo(t *testing.T, steps ...string) git.Repo {
 	t.Helper()
 	dir := t.TempDir()
@@ -27,11 +29,24 @@ func repo(t *testing.T, steps ...string) git.Repo {
 		switch do {
 		case "write":
 			name, text, _ := strings.Cut(what, "=")
+			if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, name)), 0o755); err != nil {
+				t.Fatal(err)
+			}
 			if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644); err != nil {
 				t.Fatal(err)
 			}
 			run("add", "-A")
 			run("commit", "-qm", strings.ReplaceAll(what, "\x00", "0"))
+		case "index":
+			name, text, _ := strings.Cut(what, "=")
+			save := exec.Command("git", "-C", dir, "hash-object", "-w", "--stdin")
+			save.Stdin = strings.NewReader(text)
+			blob, err := save.Output()
+			if err != nil {
+				t.Fatal(err)
+			}
+			run("update-index", "--add", "--cacheinfo", "100644,"+strings.TrimSpace(string(blob))+","+name)
+			run("commit", "-qm", text)
 		case "delete":
 			run("rm", "-q", what)
 			run("commit", "-qm", step)
@@ -91,7 +106,11 @@ func events(t *testing.T, r git.Repo) string {
 			}
 		case File:
 			var text string
-			text, patches[e.File] = contentOf(t, r, base, tip, e.File)
+			exact, err := url.QueryUnescape(e.Query)
+			if err != nil {
+				t.Error(err)
+			}
+			text, patches[e.File] = contentOf(t, r, base, tip, exact)
 			lines = append(lines, "text "+e.File+"="+text)
 		case Change:
 			p, found := patches[e.File][e.To]
@@ -203,6 +222,32 @@ func TestALineBreakInAFileName(t *testing.T) {
 		"text z=", "patch commit-BASE..commit-ALL z >4",
 		"patch commit-BASE..old name=2 old\nname 1>2", "patch old name=2..new na me=3 new\nna\nme >3",
 		"patch new na me=3..z=4 z >4", "done")
+}
+
+func TestANameThatIsNotUTF8StillShowsItsCode(t *testing.T) {
+	t.Parallel()
+	check(t, repo(t, "write a=1", "branch feature", "index caf\xe9=2", "index caf\xe8=3"),
+		"commit 2", "commit 3",
+		`text caf\xe8=`, `patch commit-BASE..commit-ALL caf\xe8 >3`, `text caf\xe9=`, `patch commit-BASE..commit-ALL caf\xe9 >2`,
+		`patch commit-BASE..2 caf\xe9 >2`, `patch 2..3 caf\xe8 >3`, "done")
+}
+
+func TestTwoNamesThatLookTheSameAreRefused(t *testing.T) {
+	t.Parallel()
+	r := repo(t, "write a=1", "branch feature", "index caf\xe9=2", `index caf\xe9=3`)
+	err := Stream(context.Background(), r, "refs/heads/master", "refs/heads/feature", func(any) error { return nil })
+	if err == nil || !strings.Contains(err.Error(), `looks like caf\xe9`) {
+		t.Error(err)
+	}
+}
+
+func TestAFolderTakesThePlaceOfAFile(t *testing.T) {
+	t.Parallel()
+	r := repo(t, "write a=1", "branch feature", "delete a", "write a/b=2")
+	check(t, r,
+		"commit delete a", "commit a/b=2",
+		"text a=1", "patch commit-BASE..commit-ALL a 1>", "text a/b=", "patch commit-BASE..commit-ALL a/b >2",
+		"patch commit-BASE..delete a a 1>", "patch delete a..a/b=2 a/b >2", "done")
 }
 
 // Without care, git reads a * in the name of a file as "any file".

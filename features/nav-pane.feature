@@ -2,7 +2,7 @@ Feature: Nav Pane
     # The pink panel on the left of the review pane. It is similar to VS Code: large icons on the left, and a panel next to them.
 
     Rule: The icons change the panel
-        # The branch explorer is the only icon and the only panel for now
+        # Two icons, each with its own panel: the branch explorer, and below it the staged review pane. See staged-review-pane.feature
 
         Scenario: Selecting an icon
             When I select the branch explorer icon

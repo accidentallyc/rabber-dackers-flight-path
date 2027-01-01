@@ -1,6 +1,6 @@
 Feature: Review Session
-    # What you are doing on one branch. For the moment it holds the current flight-review and the pinned files.
-    # See review-pane-comments.feature for the flight-review, and review-pane-onion-diff.feature for pinning
+    # What you are doing on one branch. For the moment it holds the current flight-review, the pinned files and the hidden files.
+    # See review-pane-comments.feature for the flight-review, and review-pane-onion-diff.feature for pinning and hiding
 
     Background:
         Given I have pulled the branches "feature/one" and "feature/two"
@@ -34,6 +34,20 @@ Feature: Review Session
             And I pinned "hello.txt"
             When I swap to the review session for "feature/two"
             Then "hello.txt" is not pinned
+
+    Rule: A review session holds its own hidden files
+
+        Scenario: Hidden files don't follow me to another branch
+            Given I am in the review session for "feature/one"
+            And I hid "hello.txt"
+            When I swap to the review session for "feature/two"
+            Then I see a diff panel for "hello.txt"
+
+        Scenario: Hidden files are still hidden when I go back to a branch
+            Given I hid "hello.txt" in the review session for "feature/one"
+            And I swapped to the review session for "feature/two"
+            When the review pane loads "feature/one" again
+            Then I don't see a diff panel for "hello.txt"
 
     Rule: A review session holds its own flight-review
 

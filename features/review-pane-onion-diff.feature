@@ -124,6 +124,19 @@ Feature: Review Pane's Onion Diff Feature
             Then the diff panel for "hello.txt" is on the left
             And the diff panel for "goodbye.txt" is to the right of it
 
+        Scenario: Hiding a file
+            Given I am on commit "aaa1"
+            And I see a hide button to the right of the pin toggle on the diff panel for "goodbye.txt"
+            When I press the hide button
+            Then I don't see a diff panel for "goodbye.txt"
+
+        Scenario: A hidden file stays hidden on every commit
+            Given I am on commit "aaa1"
+            And I hid "goodbye.txt"
+            When I move to commit "bbb2"
+            # goodbye.txt changed in bbb2 too. Hidden files are part of the review session, see review-session.feature
+            Then I don't see a diff panel for "goodbye.txt"
+
     Rule: A diff panel plays when more than 50% of it is visible on screen
 
         Background:

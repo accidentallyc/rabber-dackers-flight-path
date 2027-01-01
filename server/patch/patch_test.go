@@ -100,7 +100,7 @@ func TestAHugeRewrittenBlock(t *testing.T) {
 
 func TestFileNames(t *testing.T) {
 	from, to := map[string]string{}, map[string]string{}
-	for _, name := range []string{"a b.txt", "x b/y.txt", "tab\there", `quote".txt`, "é.txt"} {
+	for _, name := range []string{"a b.txt", "x b/y.txt", "tab\there", "line\nbreak", `quote".txt`, "é.txt"} {
 		from[name], to[name] = "1\n", "2\n"
 	}
 	for _, f := range diffAll(t, from, to) {
@@ -111,6 +111,51 @@ func TestFileNames(t *testing.T) {
 	}
 	if len(from) > 0 {
 		t.Errorf("missing %q", from)
+	}
+}
+
+// Characters that you can't see, or that change the order of what you see, can make code look different from what runs (F4).
+// Each has to reach the page exactly as it is in the file, in an edit at the right place. The page doesn't warn about them yet.
+func TestInvisibleCharactersAreKept(t *testing.T) {
+	characters := map[string]string{
+		"right-to-left override":  "\u202e",
+		"left-to-right override":  "\u202d",
+		"right-to-left embedding": "\u202b",
+		"end of direction change": "\u202c",
+		"right-to-left isolate":   "\u2067",
+		"left-to-right isolate":   "\u2066",
+		"end of isolate":          "\u2069",
+		"right-to-left mark":      "\u200f",
+		"zero width space":        "\u200b",
+		"zero width non-joiner":   "\u200c",
+		"zero width joiner":       "\u200d",
+		"word joiner":             "\u2060",
+		"byte order mark":         "\ufeff",
+		"soft hyphen":             "\u00ad",
+		"no-break space":          "\u00a0",
+		"line separator":          "\u2028",
+		"tag letter, two units":   "\U000e0061",
+	}
+	from, to := map[string]string{}, map[string]string{}
+	for name, c := range characters {
+		from[name] = "if admin {\n"
+		to[name] = "if adm" + c + "in {\n"
+	}
+	files := diffAll(t, from, to)
+	if len(files) != len(characters) {
+		t.Fatalf("got %d files, want %d", len(files), len(characters))
+	}
+	for _, f := range files {
+		want := []Edit{{Start: Place{1, 4}, End: &Place{1, 8}, Remove: "admin", Add: "adm" + characters[f.Name] + "in"}}
+		if !reflect.DeepEqual(f.Edits, want) {
+			t.Errorf("%s: got %+v", f.Name, f.Edits)
+		}
+	}
+	// Taking them out again has to work too, because then the place of the edit counts them.
+	for _, f := range diffAll(t, to, from) {
+		if got := apply(to[f.Name], f.Edits); got != from[f.Name] {
+			t.Errorf("%s, taken out: got %+q", f.Name, got)
+		}
 	}
 }
 

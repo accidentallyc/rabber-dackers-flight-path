@@ -210,7 +210,10 @@ const drawTimeline = () => {
     dot.message = message;
     return dot;
   });
-  timeline.replaceChildren(...dots);
+  // The refresh button stays in place after ALL, so it keeps spinning and keeps the focus.
+  const refresh = $('refresh');
+  while (timeline.firstChild !== refresh) timeline.firstChild.remove();
+  refresh.before(...dots);
   $('footer').hidden = false;
 };
 const mark = commit => {

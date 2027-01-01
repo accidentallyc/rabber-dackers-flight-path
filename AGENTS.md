@@ -32,3 +32,10 @@ Answer a yes or no question from the shortest source first, such as one search o
 
 Use the `pr-penpot` skill. Save the json in doc/penpot so we have a history.
 Do this at the end of the task, or when major changes have been made.
+
+To read a design, look at the picture of the board first. It costs about a tenth of the tokens of the same board in JSON. In a project thread the pictures are in `/mnt/project-files/penpot/`, named after their board.
+Use `doc/penpot/flight-path.json` only to look up exact sizes and colours. Never read the whole file, pick the shapes you need by name:
+
+```
+node -e 'const b=require("./doc/penpot/flight-path.json").shapes.find(s=>s.type=="board"&&s.name.startsWith("H2 "));for(const c of b.children)if(c.name.startsWith("Button"))console.log(c.name,c.x-b.x,c.y-b.y,c.width,c.height,c.borderRadius,c.fills?.[0]?.fillColor)'
+```

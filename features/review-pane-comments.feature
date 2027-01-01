@@ -9,6 +9,13 @@ Feature: Review Pane's Onion Diff Feature
             # The box fits the width of the diff panel. Its border can be dragged up, to give the box more space
             Then a pop up box appears where I can write my message
 
+        @flight-review:off
+        Scenario: After submitting a comment on the whole file
+            Given I wrote "typo" in the message box of "hello.txt"
+            When I press "Submit comment"
+            Then a ding plays
+            And the message box closes
+
     Rule: You can comment on a line, or a few lines
 
         Scenario: Commenting on a line
@@ -18,6 +25,14 @@ Feature: Review Pane's Onion Diff Feature
             When I click the message icon
             Then the message box opens right above line 2
             And line 2 and every line below it are pushed down, so the box covers no text
+
+        @flight-review:off
+        Scenario: After submitting a comment on a line
+            # So there is no way to delete a comment in this iteration
+            Given I wrote "typo" in the message box above line 2
+            When I press "Submit comment"
+            Then the message box stays above line 2, with "typo" in it
+            And its buttons are gone
 
         Scenario: Commenting on a few lines
             Given the diff panel for "hello.txt" has loaded

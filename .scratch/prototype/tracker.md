@@ -63,5 +63,5 @@ Each step: agree on the artifact, Claude makes it, we talk about it, then agree 
 - `onion-diff.checks.mjs`: checks for that page, run with the `pr-browser-check` skill
 - `.scratch/prototype/git-word-diff.html`: git's word diff next to our patches
 - `.scratch/prototype/word-step`: a tested Go version of git plus our word step
-- Penpot file "Flight Path", Page 1: boards D and E (diff panels), F (ALL), G and G2 (nav pane). Boards A and B are the first drawings and are out of date
-- `doc/penpot/flight-path.json`: the drawings as JSON, for history, without boards A and B
+- Penpot file "Flight Path", Page 1: boards D and E (diff panels), F (ALL), G and G2 (nav pane).
+- `doc/penpot/flight-path.json`: the drawings as JSON, for history

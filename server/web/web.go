@@ -1,4 +1,4 @@
-// Package web serves the page, and streams reviews to it.
+// Package web serves the page, streams reviews to it, and takes its comments.
 package web
 
 import (
@@ -10,6 +10,7 @@ import (
 	"net/http"
 
 	"flightpath/git"
+	"flightpath/github"
 	"flightpath/review"
 )
 
@@ -17,7 +18,7 @@ import (
 var files embed.FS
 
 // Handler answers everything the page asks for.
-func Handler(repo git.Repo) http.Handler {
+func Handler(repo git.Repo, hub github.Client) http.Handler {
 	page, err := fs.Sub(files, "page")
 	if err != nil {
 		panic(err) // the page is part of the program, so this can't happen
@@ -26,7 +27,9 @@ func Handler(repo git.Repo) http.Handler {
 	mux.Handle("GET /", http.FileServerFS(page))
 	mux.HandleFunc("GET /api/branches", func(w http.ResponseWriter, r *http.Request) { branches(w, r, repo) })
 	mux.HandleFunc("GET /api/review", func(w http.ResponseWriter, r *http.Request) { stream(w, r, repo) })
-	return localOnly(mux)
+	mux.HandleFunc("POST /api/comment", func(w http.ResponseWriter, r *http.Request) { comment(w, r, repo, hub) })
+	mux.HandleFunc("POST /api/flight-review", func(w http.ResponseWriter, r *http.Request) { flush(w, r, repo, hub) })
+	return localOnly(sameOrigin(mux))
 }
 
 // localOnly refuses other host names. Without it, a website could point its own name at this computer and read the code.
@@ -63,30 +66,35 @@ type failure struct {
 // stream sends the events of a review, one JSON object on each line. It stops when the page goes away.
 func stream(w http.ResponseWriter, r *http.Request, repo git.Repo) {
 	target, branch := r.URL.Query().Get("target"), r.URL.Query().Get("branch")
-	if !known(r.Context(), repo, target) || !known(r.Context(), repo, branch) {
+	if find(r.Context(), repo, target) == nil || find(r.Context(), repo, branch) == nil {
 		http.Error(w, "no such branch", http.StatusNotFound)
 		return
 	}
-	w.Header().Set("Content-Type", "application/x-ndjson")
-	lines, control := json.NewEncoder(w), http.NewResponseController(w)
-	send := func(event any) error {
-		if err := lines.Encode(event); err != nil {
-			return err
-		}
-		return control.Flush()
-	}
+	send := lines(w)
 	if err := review.Stream(r.Context(), repo, target, branch, send); err != nil && r.Context().Err() == nil {
 		send(failure{"error", err.Error()})
 	}
 }
 
-// known makes sure that only a branch from the list ever reaches a git command.
-func known(ctx context.Context, repo git.Repo, ref string) bool {
+// lines starts an answer with one JSON object on each line, and sends each line at once.
+func lines(w http.ResponseWriter) func(event any) error {
+	w.Header().Set("Content-Type", "application/x-ndjson")
+	lines, control := json.NewEncoder(w), http.NewResponseController(w)
+	return func(event any) error {
+		if err := lines.Encode(event); err != nil {
+			return err
+		}
+		return control.Flush()
+	}
+}
+
+// find makes sure that only a branch from the list ever reaches a git command. It is nil for any other.
+func find(ctx context.Context, repo git.Repo, ref string) *git.Branch {
 	list, _ := repo.BranchesStub(ctx)
 	for _, b := range list {
 		if b.Ref == ref {
-			return true
+			return &b
 		}
 	}
-	return false
+	return nil
 }

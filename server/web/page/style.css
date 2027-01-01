@@ -8,14 +8,16 @@ button{font:inherit;color:inherit;cursor:pointer}
 #side{display:flex;width:62px;border:2px solid var(--ink);border-radius:14px;background:var(--side);overflow:hidden;transition:width var(--spatial)}
 #side.open{width:min(336px,calc(100vw - 32px))}
 #icons{flex:none;width:58px;padding:8px 7px;background:var(--rail)}
+#icons button+button{margin-top:8px}
 #icons button{width:44px;height:44px;border:2px solid var(--ink);border-radius:11px;background:var(--file);padding:0;display:grid;place-items:center}
-#explorer{flex:none;width:min(274px,calc(100vw - 94px));border-left:2px solid var(--ink);padding:12px 14px;display:flex;flex-direction:column;transition:visibility .3s}
-#side:not(.open) #explorer{visibility:hidden}
-#explorer header{display:flex;align-items:center;gap:6px;min-height:32px}
-#explorer h2,#explorer h3{margin:0 auto 0 0;font-size:18px;font-weight:600}
-#explorer h3,#explorer label{font-size:14px;font-weight:600}
-#explorer label{margin:22px 0 5px}
-#collapse{width:32px;height:32px;border:0;background:none;padding:0;display:grid;place-items:center;margin-right:-6px}
+.drawer{flex:none;width:min(274px,calc(100vw - 94px));border-left:2px solid var(--ink);padding:12px 14px;display:flex;flex-direction:column;transition:visibility .3s}
+.drawer[hidden]{display:none}
+#side:not(.open) .drawer{visibility:hidden}
+.drawer header{display:flex;align-items:center;gap:6px;min-height:32px}
+.drawer h2,.drawer h3{margin:0 auto 0 0;font-size:18px;font-weight:600}
+.drawer h3,.drawer label{font-size:14px;font-weight:600}
+.drawer label{margin:22px 0 5px}
+.collapse{width:32px;height:32px;border:0;background:none;padding:0;display:grid;place-items:center;margin-right:-6px}
 .select{position:relative}
 .select select{appearance:none;width:100%;height:40px;padding:0 34px 0 10px;border:2px solid var(--ink);border-radius:10px;background:var(--file);color:inherit;font:14px var(--mono);text-overflow:ellipsis;cursor:pointer}
 .select svg{position:absolute;right:13px;top:14px;width:12px;height:12px;pointer-events:none}
@@ -37,10 +39,11 @@ main{position:relative;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:8p
 .bar button{width:40px;height:40px;border:0;border-radius:11px;background:var(--tool);display:grid;place-items:center;padding:0}
 .bar [aria-pressed=true]{background:var(--mark);color:var(--markink)}
 .bar svg,#icons svg{width:24px;height:24px}
-#collapse svg,.tool svg{width:18px;height:18px}
+.collapse svg,.tool svg{width:18px;height:18px}
 h2{font-size:16px;margin:8px 10px;display:flex;flex-wrap:wrap;gap:0 14px;align-items:baseline}
 h2 small{font-weight:400;font-size:14px}
-.file{contain:strict;background:var(--file);border-radius:14px;overflow:auto;overscroll-behavior:contain;font:14px/22px var(--mono);padding:8px 0;outline:0;overflow-anchor:none}
+.file,.file-comment,.panel>.comment{grid-area:3/1}
+.file{contain:strict;container-type:inline-size;background:var(--file);border-radius:14px;overflow:auto;overscroll-behavior:contain;font:14px/22px var(--mono);padding:8px 0;outline:0;overflow-anchor:none}
 /* As wide as the longest line, so that no row ends early and takes its line number along when the file scrolls right. */
 .rows{width:max-content;min-width:100%}
 .row{position:relative;display:flex;height:22px;transition:height var(--spatial)}
@@ -48,9 +51,9 @@ h2 small{font-weight:400;font-size:14px}
 .row.shut{height:0;overflow:hidden}
 .row::before{content:"";position:absolute;inset:0 0 auto;height:0;background:var(--band);transition:height var(--spatial)}
 .row.marks::before{height:20px}
-.num{flex:none;width:84px;position:sticky;left:0;z-index:2;border-right:1px solid var(--rule);background:var(--file);color:var(--soft);display:flex;align-items:flex-end}
+.num{flex:none;width:calc(84px + var(--more,0ch));user-select:none;position:sticky;left:0;z-index:2;border-right:1px solid var(--rule);background:var(--file);color:var(--soft);display:flex;align-items:flex-end}
 .row.marks .num{background:linear-gradient(var(--band) 20px,var(--file) 0)}
-.num>b{font-weight:400;width:46px;text-align:right}
+.num>b{font-weight:400;width:calc(46px + var(--more,0ch));text-align:right}
 .text{white-space:pre;padding:0 24px 0 10px;align-self:flex-end;height:22px;position:relative}
 .box{display:inline-block;height:22px;vertical-align:top;position:relative}
 .box>span:not(.spot){position:absolute;top:0;white-space:pre}
@@ -65,11 +68,40 @@ h2 small{font-weight:400;font-size:14px}
 .marker::after{content:"";position:absolute;width:6px;height:6px;background:inherit;transform:rotate(45deg);border-radius:1px;z-index:-1;left:6px;bottom:-2px}
 .marker svg{width:10px;height:10px;position:relative}
 .marker.now{background:var(--delmark)}
-.num .spot{position:absolute;left:66px;bottom:0}
+.num .spot{position:absolute;left:calc(66px + var(--more,0ch));bottom:0}
 .num .marker{transform-origin:120% 50%}.num .marker::after{left:auto;right:-2px;bottom:4px}
 .wait{visibility:hidden}
 .divider{flex:none;width:24px;display:grid;place-items:center;cursor:col-resize;touch-action:none;border-radius:8px}
 .divider::before{content:"";width:10px;height:80px;border-radius:5px;background:var(--ink)}
+/* Comments. Sizes and colours are from boards H to I2 in Penpot. */
+.file-comment{z-index:1;align-self:end;justify-self:end;margin:12px;width:40px;height:40px;border:0;border-radius:11px;background:var(--tool);display:grid;place-items:center;padding:0}
+.file-comment svg,#send svg{width:24px;height:24px}
+.line-comment{position:absolute;left:5px;bottom:1px;width:22px;height:20px;border:0;border-radius:6px;background:var(--mark);color:var(--markink);display:grid;place-items:center;padding:0}
+.line-comment svg{width:14px;height:14px}
+.reach{position:absolute;left:15px;top:0;bottom:0;width:2px;background:var(--mark)}
+.reach.first{top:calc(100% - 2px)}
+.reach.last{bottom:11px}
+.reach.last::after{content:"";position:absolute;left:-5px;bottom:-6px;width:12px;height:12px;border-radius:50%;background:inherit}
+.comment{background:var(--file);border:2px solid var(--ink);border-radius:14px;padding:0 10px 10px;font:14px/1.4 Inter,system-ui,sans-serif}
+.panel>.comment{align-self:end;max-height:100%;z-index:1}
+.comment.inline{position:sticky;left:6px;z-index:3;width:calc(100cqw - 12px);margin:4px 0}
+.grip{height:22px;display:grid;place-items:center;cursor:row-resize;touch-action:none;border-radius:8px}
+.grip::before{content:"";width:48px;height:5px;border-radius:3px;background:var(--ink);margin-bottom:6px}
+.comment textarea{display:block;width:100%;height:156px;resize:none;border:0;border-radius:10px;background:var(--band);color:inherit;font:inherit;padding:10px 12px}
+.comment.inline textarea{height:104px}
+.buttons{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.buttons button{height:44px;padding:0 20px;border:0;border-radius:11px;background:var(--tool);font-weight:600;white-space:nowrap}
+.buttons button:first-child{margin-right:auto}
+.buttons .main,#send{background:var(--now);color:#1e1e1e}
+.buttons button:disabled,#send:disabled{opacity:.45;cursor:default}
+.problem{margin:8px 0 0;color:var(--delmark);font-size:14px;overflow-wrap:anywhere}
+.problem:empty{display:none}
+#staged-list{flex:1;min-height:0;overflow:auto;list-style:none;margin:14px 0 0;padding:0 12px;background:var(--file);border-radius:12px;font-size:14px}
+#staged-list li{padding:12px 0}
+#staged-list li+li{border-top:1px solid var(--rule)}
+#staged-list .name{display:block;font:12px/1.4 var(--mono);color:var(--soft);overflow-wrap:anywhere}
+#staged-list p:not(.problem){margin:3px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+#send{flex:none;align-self:end;margin-top:14px;width:44px;height:44px;border:0;border-radius:11px;display:grid;place-items:center;padding:0}
 #tip{position:fixed;z-index:9;pointer-events:none;background:var(--del);color:var(--ink);border:2px solid var(--delmark);border-radius:7px;padding:2px 7px;font:12px/18px var(--mono);white-space:pre-wrap;max-width:min(460px,calc(100vw - 16px));max-height:50vh;overflow:hidden}
 #tip[hidden]{display:none}
 footer{text-align:center}

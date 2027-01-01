@@ -1,6 +1,6 @@
 // Reads what the server streams: one JSON object on each line, handed over as soon as its line is complete.
-export async function* events(url, signal) {
-  const response = await fetch(url, { signal });
+export async function* events(url, options) {
+  const response = await fetch(url, options);
   if (!response.ok) throw new Error((await response.text()).trim());
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
   let begun = []; // the pieces of a line that is not complete yet

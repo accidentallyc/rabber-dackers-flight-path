@@ -3,7 +3,7 @@ what: Papa said "in flight path i wikk beed a way to comment back"
 
 | ID  | Item                                              | Status    |
 | --- | ------------------------------------------------- | --------- |
-| M1  | [ ] Hold comments in Flight Path, send them in one go, through gh  | In-Design |
+| M1  | [ ] Hold comments in Flight Path, send them in one go, through gh  | Built, in review |
 | M2  | [ ] Move from gh to a GitHub App                  | Later     |
 
 Working branch: `feature/gh-comments`
@@ -47,7 +47,9 @@ Decided (GC4). You can comment on the whole file, and on a line or a few lines i
 
 - GC10 - Dropped: the message box has no Submit once a flight-review has started, only "Add comment". Sending the review happens somewhere else, Papa: "The review piece removed (meaning different way tos ubmit review)".
 - GC8 - `review-pane-comments.feature` and `review-pane-onion-diff.feature` have the same title.
-- Not tested: nothing has been posted to GitHub yet, all of this is from GitHub's docs and API schema.
+- Tested on 2027-01-01 with throwaway PR #21: single comments (whole file, line) stay on an older commit, and a gh-review with lines works.
+- Not tested: a whole-file comment written on ALL. It needs GraphQL, which was blocked where this was built. When it fails, the gh-review is removed again and the comment stays staged.
+- One line that GitHub refuses stops the whole gh-review of ALL, and a staged comment can't be removed yet.
 
 ## References
 

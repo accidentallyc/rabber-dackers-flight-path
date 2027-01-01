@@ -75,3 +75,26 @@ Feature: Nav Pane
             # For later: a regular file sort, by name, by date, by extension etc.
             When I press the sort toggle
             Then TBD
+
+    Rule: I can unhide files from the changed files section
+        # Hiding is in review-pane-onion-diff.feature
+
+        Background:
+            Given I am reviewing "feature/one" against "master"
+            And "hello.txt" and "goodbye.txt" are different between the two branches
+            And ALL is selected
+            And I hid "goodbye.txt"
+
+        Scenario: A hidden file is less opaque
+            When I look at the changed files section
+            Then "goodbye.txt" is less opaque than "hello.txt"
+
+        Scenario: Hovering over a hidden file
+            When I hover over "goodbye.txt" in the changed files section
+            Then its file icon is swapped for the unhide icon
+
+        Scenario: Unhiding a file
+            Given I am hovering over "goodbye.txt" in the changed files section
+            When I press the unhide icon
+            Then I see a diff panel for "goodbye.txt"
+            And "goodbye.txt" is as opaque as "hello.txt"

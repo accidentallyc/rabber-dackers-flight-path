@@ -20,7 +20,9 @@ Requirement, Papa: "Hmm we keep the requirement however we choose to do it". Eac
 
 ## Glossary
 
-- **gh-review**: the review on GitHub: comments saved up and sent together. Papa: "The word we stick with a is "gh-review" so it doesnt get confusing". Plain "review" is what you do in Flight Path, from branch to branch.
+- **review**: looking through a branch in Flight Path, from branch to branch.
+- **gh-review**: the review on GitHub: comments grouped and sent together. Papa: "The word we stick with a is "gh-review" so it doesnt get confusing".
+- **flight-review**: the comments Flight Path holds until you send them. Started with "Start flight-review". Papa's word, the meaning is Claude's reading.
 - **Stub**: gh really posts to GitHub, from one spot in the server that the GitHub App takes over later. Not a fake post. Papa: "yup thats the right reading. Not the pretend post."
 
 ## Q&A
@@ -45,8 +47,8 @@ Decided (GC4). You can comment on the whole file, and on a line or a few lines i
 
 ## Open Items
 
-- GC7 - Writing a comment on the whole file. Opening the message box is in the feature file, what comes after it is open.
-- GC9 - Papa said "review panel". Read as the diff panel, the one for a single file. Waiting for Papa to confirm.
+- GC7 - What Submit does when no flight-review was started.
+- GC9 - Papa said "review panel", then "the pane". Is the message icon and its box on each diff panel, or one for the whole review pane?
 - GC8 - `review-pane-comments.feature` and `review-pane-onion-diff.feature` have the same title.
 - Not tested: nothing has been posted to GitHub yet, all of this is from GitHub's docs and API schema.
 

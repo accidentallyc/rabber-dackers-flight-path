@@ -3,7 +3,9 @@ import { $, el, stroke } from './motion.js';
 
 const CHEVRON = `<svg viewBox="0 0 12 12" aria-hidden="true"><path d="m2.5 4.5 3.5 3.5 3.5-3.5" ${stroke}/></svg>`;
 const FILE = `<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1.5h4.5l2.5 2.5v6.5h-7z" ${stroke.replace('2.6', '1.6')}/></svg>`;
-const UNHIDE = `<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M.8 6S2.6 2.7 6 2.7 11.2 6 11.2 6 9.4 9.3 6 9.3.8 6 .8 6ZM7.3 6a1.3 1.3 0 1 1-2.6 0 1.3 1.3 0 0 1 2.6 0Z" ${stroke.replace('2.6', '1.4')}/></svg>`;
+const EYE = 'M.8 6S2.6 2.7 6 2.7 11.2 6 11.2 6 9.4 9.3 6 9.3.8 6 .8 6ZM7.3 6a1.3 1.3 0 1 1-2.6 0 1.3 1.3 0 0 1 2.6 0Z';
+const UNHIDE = `<svg viewBox="0 0 12 12" aria-hidden="true"><path d="${EYE}" ${stroke.replace('2.6', '1.4')}/></svg>`;
+const HIDE = `<svg viewBox="0 0 12 12" aria-hidden="true"><path d="${EYE}M1.8 1.8l8.4 8.4" ${stroke.replace('2.6', '1.4')}/></svg>`;
 const TREE = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M8 12h12M8 19h12M4 5v14h2M4 12h2" ${stroke.replace('2.6', '2.2')}/></svg>`;
 const FLAT = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" ${stroke.replace('2.6', '2.2')}/></svg>`;
 
@@ -33,18 +35,27 @@ export const showBranches = (branches, onChange) => {
 };
 
 // --- Changed files, as a tree or a flat list. They stay the same for every commit ---
-const fileRow = (name, path) => {
-  const row = el('div', 'entry');
-  row.innerHTML = FILE;
-  if (session.isHidden(path)) {
-    row.classList.add('hidden-file');
-    const unhide = Object.assign(el('button', 'unhide'), { type: 'button', title: 'Show this file again', onclick: () => session.unhide(path) });
-    unhide.setAttribute('aria-label', 'Unhide ' + path);
-    unhide.innerHTML = FILE + UNHIDE; // the style shows one of them
-    row.firstChild.replaceWith(unhide);
-  }
-  row.append(el('span', '', name));
+// The button that hides a file or a folder, or brings it back. It is about the path itself, whatever its folder is.
+const toggleOf = (path, kind) => {
+  const isHidden = session.isHiddenItself(path), toggle = el('button', 'toggle');
+  toggle.type = 'button';
+  toggle.title = isHidden ? `Show this ${kind} again` : `Hide this ${kind}`;
+  toggle.setAttribute('aria-label', `${isHidden ? 'Unhide' : 'Hide'} ${path} in the changed files`);
+  toggle.innerHTML = isHidden ? UNHIDE : HIDE;
+  toggle.onclick = () => isHidden ? session.unhide(path) : session.hide(path);
+  toggle.path = path;
+  return toggle;
+};
+const entry = (tag, name, path) => {
+  const row = el(tag, 'entry' + (session.isHidden(path) ? ' hidden-entry' : ''));
   row.title = path;
+  row.append(el('span', '', name));
+  return row;
+};
+const fileRow = (name, path) => {
+  const row = entry('div', name, path), toggle = toggleOf(path, 'file');
+  toggle.insertAdjacentHTML('afterbegin', FILE); // the style shows one of both icons
+  row.prepend(toggle);
   return row;
 };
 const treeOf = paths => {
@@ -63,17 +74,18 @@ const treeOf = paths => {
 };
 const rowsOf = (folder, path = '') => [...folder].map(([name, inside]) => {
   if (typeof inside === 'string') return fileRow(name, inside);
-  const box = el('details'), row = el('summary', 'entry'), here = path + name;
-  row.innerHTML = CHEVRON;
-  row.append(el('span', '', name.slice(0, -1)));
-  row.title = here;
+  const box = el('details'), here = path + name, row = entry('summary', name.slice(0, -1), here);
+  row.prepend(toggleOf(here, 'folder'));
+  row.insertAdjacentHTML('afterbegin', CHEVRON);
   box.open = !closed.has(here);
   box.ontoggle = () => box.open ? closed.delete(here) : closed.add(here);
   box.append(row, ...rowsOf(inside, here));
   return box;
 });
 const drawFiles = () => {
+  const focused = document.activeElement?.path; // the toggle that was just pressed is drawn again, and keeps the focus
   $('files').replaceChildren(...(tree ? rowsOf(treeOf(files)) : files.map(path => fileRow(path, path))));
+  if (focused) [...$('files').querySelectorAll('.toggle')].find(toggle => toggle.path === focused)?.focus({ preventScroll: true });
   $('view').innerHTML = tree ? TREE : FLAT;
   $('view').setAttribute('aria-label', tree ? 'Show as a flat list' : 'Show as a tree');
 };

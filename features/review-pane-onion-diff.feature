@@ -89,7 +89,7 @@ Feature: Review Pane's Onion Diff Feature
             # What this is implies is that the future-patch is not always the next
             Then It updates the tracker to the next commit that contains the future-patch
 
-    Rule: A commit shows a diff panel for every file it changed
+    Rule: A commit shows a diff panel for every file it changed, unless the file is hidden
 
         Background:
             Given I have a PR with these commits
@@ -116,6 +116,37 @@ Feature: Review Pane's Onion Diff Feature
             # hello.txt did not change in bbb2, it stays because it is pinned
             Then I see a diff panel for "hello.txt"
             And I see a diff panel for "goodbye.txt"
+
+        Scenario: Pinned diff panels stay on the left
+            Given I am on commit "aaa1"
+            And I press the pin toggle on the diff panel for "hello.txt"
+            When I move to commit "bbb2"
+            Then the diff panel for "hello.txt" is on the left
+            And the diff panel for "goodbye.txt" is to the right of it
+
+    Rule: I can hide files
+
+        Background:
+            Given I have a PR with these commits
+                | commit | changed files          |
+                | aaa1   | hello.txt, goodbye.txt |
+                | bbb2   | goodbye.txt            |
+
+        Scenario: The hide button
+            When I am on commit "aaa1"
+            Then I see a hide button to the right of the pin toggle on the diff panel for "goodbye.txt"
+
+        Scenario: Hiding a file
+            Given I am on commit "aaa1"
+            When I press the hide button on the diff panel for "goodbye.txt"
+            Then I don't see a diff panel for "goodbye.txt"
+
+        Scenario: A hidden file stays hidden on every commit
+            Given I am on commit "aaa1"
+            And I hid "goodbye.txt"
+            When I move to commit "bbb2"
+            # goodbye.txt changed in bbb2 too. Hidden files are part of the review session, see review-session.feature
+            Then I don't see a diff panel for "goodbye.txt"
 
     Rule: A diff panel plays when more than 50% of it is visible on screen
 

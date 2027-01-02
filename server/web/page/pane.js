@@ -18,8 +18,12 @@ let onion = null, session = null, current = 0, wanted = 0, dots = [];
 
 // --- What the app does with the pane ---
 
-/** Starts on a new PR, at ALL. The panels appear while the patches arrive. `review` is its { branch, target, session }, with the refs of both branches. */
-export const open = (next, review) => {
+/**
+ * Starts on a new PR, at ALL. The panels appear while the patches arrive. `review` is its { branch, target, session }, with the refs of both branches.
+ * With `stay` it starts on the commit that you are on now. Its panels appear once every change has arrived.
+ */
+export const open = (next, review, { stay = false } = {}) => {
+  const hash = stay && onion?.history[wanted]?.hash; // nothing on ALL
   onion = next;
   session?.removeEventListener('hidden', updatePanels);
   session = review.session;
@@ -33,8 +37,11 @@ export const open = (next, review) => {
   strip.scrollLeft = 0;
   hideTip();
   drawTimeline();
-  current = wanted = onion.ALL;
-  mark(current);
+  // Stub: it is not decided where you are when your commit is gone, such as after a rebase. For now that is ALL.
+  const kept = hash ? onion.history.findIndex(commit => commit.hash === hash) : -1;
+  wanted = kept > 0 ? kept : onion.ALL;
+  current = wanted === onion.ALL ? wanted : 0; // 0 has no panels, so the ones of ALL don't flash by
+  mark(wanted);
 };
 
 /** A file changed in the whole PR has arrived. */

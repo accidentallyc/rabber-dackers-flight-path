@@ -18,6 +18,7 @@ Feature: Reviewed Items
             And "hello.txt" is not in reviewed state for "bbb2"
 
     Rule: A commit is reviewed when all of its files are reviewed
+        # Hidden files count too. In a commit with 3 files, of which 2 are hidden, ticking the visible one doesn't make it reviewed
 
         Scenario: Some files of a commit are reviewed
             When "hello.txt" is reviewed in "aaa1"

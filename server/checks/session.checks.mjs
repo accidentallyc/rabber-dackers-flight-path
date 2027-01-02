@@ -1,5 +1,5 @@
 // Checks for review sessions, on the repository from fixture.mjs. Nothing reaches GitHub: the answers of the server are made up here.
-import { choose, go, load, panels, plays, press, textAt } from './helpers.mjs';
+import { choose, go, load, panels, plays, press, selected, textAt } from './helpers.mjs';
 
 const FAST = { reducedMotion: 'reduce' };
 // Both of these branches show docs/list.txt at ALL.
@@ -37,6 +37,23 @@ export default {
     equal(await strip(page), 'docs/list.txt | hello.txt | docs/notes.txt | goodbye.txt', 'panels after going back');
     await go(page, 2);
     equal(await panels(page), ['docs/list.txt', 'hello.txt', 'goodbye.txt'], 'panels of commit 2');
+  },
+  'going back to a branch puts me on the same commit': async ({ open, equal }) => {
+    const page = await open(FAST);
+    await load(page, 'feature/one');
+    equal(await selected(page), 'ALL', 'selected the first time');
+    await go(page, 2);
+    const commit = await selected(page);
+    await swap(page, 'feature/two');
+    equal(await selected(page), 'ALL', 'selected on feature/two');
+    await swap(page, 'feature/one');
+    equal(await selected(page), commit, 'selected after going back');
+    await page.waitForFunction(() => document.querySelectorAll('.panel').length === 2, null, { timeout: 5000 }).catch(() => {});
+    equal(await panels(page), ['goodbye.txt', 'hello.txt'], 'panels after going back');
+    await go(page, 6);
+    await swap(page, 'feature/two');
+    await swap(page, 'feature/one');
+    equal(await selected(page), 'ALL', 'selected after leaving it on ALL');
   },
   'pinned panels are on the left on every commit': async ({ open, equal, shot }) => {
     const page = await open(FAST);

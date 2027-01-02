@@ -1,5 +1,5 @@
 // What the server keeps of a review session, so that it is still there after a restart. See server/session.
-// A saved item is { kind: 'pinned' or 'hidden', path }, { kind: 'started' }, { kind: 'comment', at, comment }, or one of
+// A saved item is { kind: 'pinned' or 'hidden', path }, { kind: 'commit', hash }, { kind: 'started' }, { kind: 'comment', at, comment }, or one of
 // the kinds in reviewed.js.
 
 const post = async change => {

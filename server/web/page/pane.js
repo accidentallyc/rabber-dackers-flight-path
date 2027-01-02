@@ -19,11 +19,10 @@ let onion = null, session = null, current = 0, wanted = 0, dots = [];
 // --- What the app does with the pane ---
 
 /**
- * Starts on a new PR, at ALL. The panels appear while the patches arrive. `review` is its { branch, target, session }, with the refs of both branches.
- * With `stay` it starts on the commit that you are on now. Its panels appear once every change has arrived.
+ * Starts on a new PR, on the commit where its session left off, or else at ALL. `review` is its { branch, target, session }, with the refs of both branches.
+ * The panels of ALL appear while the patches arrive, and those of a commit once every change has arrived.
  */
-export const open = (next, review, { stay = false } = {}) => {
-  const hash = stay && onion?.history[wanted]?.hash; // nothing on ALL
+export const open = (next, review) => {
   onion = next;
   session?.removeEventListener('hidden', updatePanels);
   session = review.session;
@@ -38,7 +37,7 @@ export const open = (next, review, { stay = false } = {}) => {
   hideTip();
   drawTimeline();
   // Your commit can be gone, such as after a rebase. Then you are on ALL.
-  const kept = hash ? onion.history.findIndex(commit => commit.hash === hash) : -1;
+  const kept = onion.history.findIndex(commit => commit.hash === session.commit());
   wanted = kept > 0 ? kept : onion.ALL;
   current = wanted === onion.ALL ? wanted : 0; // 0 has no panels, so the ones of ALL don't flash by
   mark(wanted);
@@ -435,6 +434,7 @@ const mark = commit => {
 
 function go(commit) {
   wanted = commit;
+  session.goTo(onion.history[commit]?.hash ?? null); // ALL has no hash of its own
   mark(commit);
   // Which files a commit changed is only known once everything has arrived. And the markers need every commit. ALL has no markers, so it never waits.
   if (commit !== onion.ALL && !onion.complete) return strip.dispatchEvent(new Event('waiting'));

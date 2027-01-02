@@ -14,6 +14,7 @@ const foldersOf = path => [...path.matchAll(/\/(?=.)/g)].map(({ index }) => path
 const createSession = saved => {
   const pathsOf = kind => new Set(saved.items.filter(item => item.kind === kind).map(item => item.path));
   const pinned = pathsOf('pinned'), hidden = pathsOf('hidden'), session = new EventTarget();
+  let commit = saved.items.find(item => item.kind === 'commit')?.hash ?? null;
   const set = (kind, paths, path, on) => {
     const id = `${kind} ${path}`;
     if (on) { paths.add(path); saved.put(id, { kind, path }); } else { paths.delete(path); saved.remove(id); }
@@ -25,6 +26,13 @@ const createSession = saved => {
   return Object.assign(session, {
     flight: createFlightReview(saved),
     reviewed: createReviewed(saved),
+    /** The hash of the commit you were on, or null for ALL. */
+    commit: () => commit,
+    goTo: hash => {
+      if (hash === commit) return;
+      commit = hash;
+      if (hash) saved.put('commit', { kind: 'commit', hash }); else saved.remove('commit');
+    },
     isPinned: file => pinned.has(file),
     togglePin: file => set('pinned', pinned, file, !pinned.has(file)),
     /** True when the path is hidden by itself, or by a folder that it is in. */

@@ -1,5 +1,5 @@
 // Checks for a review session that is kept when the server restarts. They start servers of their own.
-import { go, load, panels, press } from './helpers.mjs';
+import { go, load, panels, press, selected } from './helpers.mjs';
 import { withRemote } from './own-server.mjs';
 
 const staged = page => page.locator('#staged-list li').evaluateAll(all => all.map(li => [...li.children].map(c => c.textContent)));
@@ -22,6 +22,7 @@ export default {
     let page = await openOn(open, await start());
     await load(page, 'feature/one');
     await go(page, 1);
+    const commit = await selected(page);
     await press(page, 'Pin hello.txt');
     await stage(page, 'hello.txt', 'typo', 'Start review');
     await stage(page, 'goodbye.txt', 'second', 'Add comment');
@@ -33,6 +34,8 @@ export default {
 
     page = await openOn(open, await start()); // on another port, so the browser itself remembers nothing
     await load(page, 'feature/one');
+    await page.waitForFunction(() => document.querySelector('.panel'));
+    equal(await selected(page), commit, 'selected');
     equal(await panels(page), ['hello.txt'], 'panels');
     equal(await pinned(page), ['Pin hello.txt'], 'pinned');
     await page.click('#staged-icon');
@@ -45,9 +48,9 @@ export default {
     await page.route('**/api/flight-review', route => { sent = route.request().postDataJSON(); return route.fulfill({ body: '{"type":"sent","index":0}\n{"type":"sent","index":1}\n{"type":"done"}\n' }); });
     await page.click('#send');
     await page.waitForFunction(() => !document.querySelector('#staged-list li'));
-    const commit = await page.evaluate(() => onionDiff.history[1].hash);
+    const hash = await page.evaluate(() => onionDiff.history[1].hash);
     equal(sent.map(({ id, ...rest }) => [id.length, rest]), ['hello.txt', 'goodbye.txt'].map((file, i) => [36, {
-      branch: 'refs/heads/feature/one', target: 'refs/heads/master', onAll: false, text: ['typo', 'second'][i], file, commit, firstLine: 0, lastLine: 0,
+      branch: 'refs/heads/feature/one', target: 'refs/heads/master', onAll: false, text: ['typo', 'second'][i], file, commit: hash, firstLine: 0, lastLine: 0,
     }]), 'sent');
     await page.click('#explorer-icon');
     await page.evaluate(() => { window.before = onionDiff; });

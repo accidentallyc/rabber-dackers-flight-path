@@ -21,7 +21,7 @@ const say = (text, busy) => {
 };
 const setLoading = on => document.body.classList.toggle('loading', on);
 
-let timer = 0, stream = new AbortController(), chosen = null, opened = null; // the choice that is on screen
+let timer = 0, stream = new AbortController(), chosen = null;
 /** Loads another choice. `prepare` runs right before that, as a part of the loading. */
 const change = (choice, { grace = GRACE, prepare } = {}) => {
   chosen = choice;
@@ -39,7 +39,7 @@ const getLatest = async ({ branch }, signal) => {
   const { pullError } = await response.json();
   if (pullError) notifyErrorStub(pullError);
 };
-// Loads the same branch again, with its newest commits. You stay on the commit that you were on.
+// Loads the same branch again, with its newest commits. You stay on your commit, because the review session remembers it.
 $('refresh').onclick = () => {
   move($('refresh').firstChild, [{ transform: 'none' }, { transform: 'rotate(1turn)' }], spatial);
   change(chosen, { grace: 0, prepare: getLatest });
@@ -64,8 +64,7 @@ const load = async (choice, prepare) => {
       onion.add(event);
       if (event.type === 'commits') {
         const review = { branch: branch.ref, target: target.ref, session };
-        pane.open(onion, review, { stay: choice === opened }); // only a refresh loads the same choice again
-        opened = choice;
+        pane.open(onion, review);
         general.open(review);
         showFlight(session.flight);
         explorer.showFiles(changed, session);

@@ -293,3 +293,10 @@ Feature: Review Pane's Onion Diff Feature
             When I press the refresh icon
             Then "feature/one" is pulled from "origin"
             And the review pane loads the branch again, with "fff6" on the timeline
+
+        Scenario: Refreshing a local branch that can't be pulled cleanly
+            # See notifications.feature
+            Given I am reviewing the local branch "feature/one"
+            And "feature/one" can't be pulled cleanly from "origin"
+            When I press the refresh icon
+            Then an error notification appears that says "feature/one" can't be pulled

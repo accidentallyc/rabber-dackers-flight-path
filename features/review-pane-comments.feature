@@ -34,6 +34,16 @@ Feature: Review Pane's Onion Diff Feature
             Then the message box stays above line 2, with "typo" in it
             And its buttons are gone
 
+        @flight-review:on
+        Scenario: After adding a comment on a line to the flight-review
+            # Like a submitted comment. The badge tells the two apart
+            Given I have started a flight-review
+            And I wrote "typo" in the message box above line 2
+            When I press "Add comment"
+            Then the message box stays above line 2, with "typo" in it
+            And its buttons are gone
+            And it has a gray badge on its bottom right that says "staged in review"
+
         Scenario: Commenting on a few lines
             Given the diff panel for "hello.txt" has loaded
             When I select a block of text from line 2 to line 4

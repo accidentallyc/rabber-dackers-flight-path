@@ -56,6 +56,36 @@ export default {
     equal([await panels(page), await pinned(page)], [['goodbye.txt', 'hello.txt'], []], 'panels and pins of feature/two');
     await page.goto('about:blank');
   }),
+  'what is reviewed is still there after a restart': ({ open, ok, equal }) => withRemote(async ({ start, stop, push }) => {
+    const circles = (page, want) => page.waitForFunction(want => document.querySelectorAll('#timeline .reviewed').length === want, want, { timeout: 5000 }).then(() => ok(true), () => ok(false, `not ${want} reviewed circles`));
+    const ticked = page => page.locator('[aria-label^="Mark "]').evaluateAll(all => all.map(b => b.ariaPressed));
+    let page = await openOn(open, await start());
+    await load(page, 'feature/one');
+    await go(page, 1);
+    await press(page, 'Mark hello.txt as reviewed');
+    await go(page, 2);
+    await go(page, 2); // marks ALL
+    await page.waitForFunction(async () => { // both are on disk
+      const items = await (await fetch('/api/session?branch=refs/heads/feature/one')).json();
+      return items.map(item => item.kind).sort().join() === 'reviewed-all,reviewed-file';
+    });
+    await page.goto('about:blank');
+    await stop();
+
+    page = await openOn(open, await start());
+    await load(page, 'feature/one');
+    await circles(page, 2);
+    push('feature/one', 'fff6', { 'hello.txt': 'newer\n' });
+    await page.evaluate(() => { window.before = onionDiff; });
+    await page.click('#refresh');
+    await page.waitForFunction(() => onionDiff !== before && onionDiff.complete);
+    await circles(page, 1); // not the new commit, and so not ALL
+    await go(page, 3); // marks ALL again
+    await go(page, 3); // unmarks it
+    await go(page, 1);
+    equal(await ticked(page), ['false', 'true'], 'ticks of goodbye.txt and hello.txt');
+    await page.goto('about:blank');
+  }),
   'two pages on one branch do not undo what the other one saved': ({ open, equal }) => withRemote(async ({ start }) => {
     const address = await start(), pages = [await openOn(open, address), await openOn(open, address)];
     for (const page of pages) await load(page, 'feature/one');

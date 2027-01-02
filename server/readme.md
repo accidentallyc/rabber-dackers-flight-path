@@ -99,6 +99,7 @@ server/flight-path -port 4402 /tmp/fixture
 node .agents/skills/pr-browser-check/bin/check.mjs http://localhost:4402 --checks server/checks/page.checks.mjs
 node .agents/skills/pr-browser-check/bin/check.mjs http://localhost:4402 --checks server/checks/comments.checks.mjs
 node .agents/skills/pr-browser-check/bin/check.mjs http://localhost:4402 --checks server/checks/session.checks.mjs
+node .agents/skills/pr-browser-check/bin/check.mjs http://localhost:4402 --checks server/checks/reviewed.checks.mjs
 node .agents/skills/pr-browser-check/bin/check.mjs http://localhost:4402 --checks server/checks/notifications.checks.mjs
 node .agents/skills/pr-browser-check/bin/check.mjs http://localhost:4402 --checks server/checks/remote.checks.mjs
 node .agents/skills/pr-browser-check/bin/check.mjs http://localhost:4402 --checks server/checks/restart.checks.mjs

@@ -1,5 +1,5 @@
 Feature: Review Session
-    # What you are doing on one branch. For the moment it holds the current flight-review, the pinned files and the hidden files.
+    # What you are doing on one branch. It holds the current flight-review, the pinned files and other items bespoke to the review session.
     # See review-pane-comments.feature for the flight-review, and review-pane-onion-diff.feature for pinning and hiding
 
     Background:

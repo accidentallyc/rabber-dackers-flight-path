@@ -88,3 +88,30 @@ Feature: Reviewed Items
             When I press the timeline circle for "aaa1"
             Then no file in "aaa1" is in reviewed state
             And "aaa1" is not in reviewed state
+
+    Rule: ALL toggles every commit as reviewed, once I am on ALL
+        # The same idea as the circle of a commit, one level up: commits instead of files
+        # Pressing ALL while I am on a commit still goes to ALL
+
+        Scenario: Marking all commits
+            Given ALL is selected
+            When I press ALL
+            Then "aaa1" is in reviewed state
+            And "bbb2" is in reviewed state
+            And "feature/one" is in reviewed state
+
+        Scenario: Unmarking ALL brings back the commits I marked before
+            Given I marked only the commit "bbb2" as reviewed
+            And I marked ALL as reviewed
+            When I press ALL
+            Then "bbb2" is in reviewed state
+            And "aaa1" is not in reviewed state
+            And "feature/one" is not in reviewed state
+
+        Scenario: Unmarking ALL after I marked all of its commits one by one
+            # The same exception as for a commit, so it starts from zero
+            Given I marked the commits "aaa1" and "bbb2" as reviewed
+            And ALL is selected
+            When I press ALL
+            Then no commit in "feature/one" is in reviewed state
+            And "feature/one" is not in reviewed state

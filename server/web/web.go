@@ -1,4 +1,4 @@
-// Package web serves the page, streams reviews to it, and takes its comments.
+// Package web serves the page, streams reviews to it, gets new commits for it, and takes its comments.
 package web
 
 import (
@@ -29,6 +29,7 @@ func Handler(repo git.Repo, hub github.Client) http.Handler {
 	mux.HandleFunc("GET /api/branches", func(w http.ResponseWriter, r *http.Request) { branches(w, r, repo) })
 	mux.HandleFunc("GET /api/review", func(w http.ResponseWriter, r *http.Request) { stream(w, r, repo) })
 	mux.HandleFunc("GET /api/content", func(w http.ResponseWriter, r *http.Request) { content(w, r, repo) })
+	mux.Handle("POST /api/refresh", &refresher{repo: repo})
 	mux.HandleFunc("POST /api/comment", func(w http.ResponseWriter, r *http.Request) { comment(w, r, repo, hub) })
 	mux.HandleFunc("POST /api/flight-review", func(w http.ResponseWriter, r *http.Request) { flush(w, r, repo, hub) })
 	return localOnly(sameOrigin(mux))

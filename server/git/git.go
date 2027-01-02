@@ -1,4 +1,4 @@
-// Package git runs the git commands. It never fetches, commits or changes anything in the repository.
+// Package git runs the git commands. Only refresh.go changes anything in the repository.
 package git
 
 import (

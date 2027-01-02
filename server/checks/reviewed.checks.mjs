@@ -67,14 +67,22 @@ export default {
     await go(page, ALL);
     equal(await reviewed(page), [1, 2, 3, 4, 5, ALL], 'marked');
     await shot(page, 'all');
-    await go(page, 3);
-    await go(page, 3); // nothing, as long as ALL is marked
-    equal(await ticks(page), { 'goodbye.txt': 'on', 'hello.txt': 'on' }, 'commit 3');
-    await go(page, ALL);
     await go(page, ALL);
     equal(await reviewed(page), [2], 'unmarked');
     await go(page, 3);
     equal(await ticks(page), { 'goodbye.txt': 'off', 'hello.txt': 'on' }, 'commit 3 after unmarking');
+  },
+  'the circle of one commit unmarks that commit while ALL is marked': async ({ open, equal }) => {
+    const page = await open2(open);
+    await tick(page, 'hello.txt');
+    await go(page, ALL);
+    await go(page, ALL);
+    await go(page, 2);
+    await go(page, 2);
+    equal(await reviewed(page), [1, 3, 4, 5], 'reviewed circles');
+    equal(await ticks(page), { 'goodbye.txt': 'off', 'hello.txt': 'on' }, 'commit 2 has its ticks from before');
+    await go(page, 2);
+    equal(await reviewed(page), [1, 2, 3, 4, 5, ALL], 'marked again');
   },
   'unmarking ALL starts from zero when I marked all of its commits': async ({ open, equal }) => {
     const page = await open2(open);

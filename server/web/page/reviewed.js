@@ -36,8 +36,7 @@ export const createReviewed = saved => {
   // One item, because a branch can have many commits.
   const saveAll = () => { if (all.size) saved.put(ALL, { kind: ALL, commits: [...all] }); else saved.remove(ALL); };
 
-  const isMarkedByAll = hash => all.has(hash);
-  const isMarked = hash => marks.has(hash) || isMarkedByAll(hash);
+  const isMarked = hash => marks.has(hash) || all.has(hash);
   const isFileReviewed = ref => isMarked(ref.commit) || ticks.has(tickOf(ref)) || [...marks.values()].some(carried => carried.has(tickOf(ref)));
   const refsOf = ({ hash, files }) => files.map(file => ({ commit: hash, file }));
   // A commit without changed files is only reviewed once you mark it, so nothing counts as reviewed that you never touched.
@@ -61,7 +60,7 @@ export const createReviewed = saved => {
   const untickAll = commit => { for (const file of commit.files) untick(commit, file); };
 
   return {
-    isMarkedByAll, isFileReviewed, isCommitReviewed, isBranchReviewed,
+    isFileReviewed, isCommitReviewed, isBranchReviewed,
     /** `commit` is the one that changed the file. For a carried file that is not the one you are on. */
     toggleFile: (commit, file) => {
       const ref = { commit: commit.hash, file };

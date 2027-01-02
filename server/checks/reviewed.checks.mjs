@@ -101,7 +101,39 @@ export default {
     await page.waitForFunction(() => document.querySelectorAll('#timeline .reviewed').length, null, { timeout: 3000 }).catch(() => {});
     equal(await reviewed(page), [1, 2, 3, 4, 5, ALL], 'reviewed circles');
   },
-  'a pinned file that the commit did not change has no checkmark, and a marker still goes to its commit': async ({ open, equal }) => {
+  'unticking a file of a marked commit unmarks the commit and ALL': async ({ open, equal, shot }) => {
+    const page = await open2(open);
+    await go(page, 2);
+    await tick(page, 'goodbye.txt');
+    equal(await ticks(page), { 'goodbye.txt': 'off', 'hello.txt': 'on' }, 'commit 2');
+    equal(await reviewed(page), [], 'reviewed circles');
+    await go(page, ALL);
+    await go(page, ALL);
+    await go(page, 2);
+    await tick(page, 'hello.txt');
+    equal(await ticks(page), { 'goodbye.txt': 'on', 'hello.txt': 'off' }, 'commit 2 after ALL');
+    equal(await reviewed(page), [1, 3, 4, 5], 'reviewed circles after ALL');
+    await shot(page, 'unticked-after-all');
+  },
+  'the tick of a pinned file carries over, and counts for the commit': async ({ open, equal, shot }) => {
+    const page = await open2(open);
+    await go(page, 4); // the last one that changes goodbye.txt. Commit 5 only changes hello.txt
+    await press(page, 'Pin goodbye.txt');
+    await tick(page, 'goodbye.txt');
+    await go(page, 5);
+    equal(await ticks(page), { 'goodbye.txt': 'on', 'hello.txt': 'off' }, 'commit 5');
+    await tick(page, 'hello.txt');
+    equal(await reviewed(page), [5], 'reviewed circles');
+    await shot(page, 'carried-tick');
+    await tick(page, 'goodbye.txt');
+    equal(await reviewed(page), [], 'reviewed circles, with the pinned file unticked');
+    await press(page, 'Pin goodbye.txt'); // unpins it
+    equal(await ticks(page), { 'goodbye.txt': 'none', 'hello.txt': 'on' }, 'commit 5 without the pin');
+    equal(await reviewed(page), [5], 'reviewed circles without the pin');
+    await go(page, 4);
+    equal((await ticks(page))['goodbye.txt'], 'off', 'goodbye.txt on commit 4');
+  },
+  'a pinned file that only a later commit changes has no checkmark, and a marker still goes to its commit': async ({ open, equal }) => {
     const page = await open2(open);
     await press(page, 'Pin goodbye.txt');
     await go(page, 1);

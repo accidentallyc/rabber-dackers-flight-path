@@ -37,7 +37,7 @@ export const open = (next, review, { stay = false } = {}) => {
   strip.scrollLeft = 0;
   hideTip();
   drawTimeline();
-  // Stub: it is not decided where you are when your commit is gone, such as after a rebase. For now that is ALL.
+  // Your commit can be gone, such as after a rebase. Then you are on ALL.
   const kept = hash ? onion.history.findIndex(commit => commit.hash === hash) : -1;
   wanted = kept > 0 ? kept : onion.ALL;
   current = wanted === onion.ALL ? wanted : 0; // 0 has no panels, so the ones of ALL don't flash by
@@ -82,11 +82,12 @@ const panelOf = name => {
   pin.onclick = () => {
     session.togglePin(name);
     pin.setAttribute('aria-pressed', session.isPinned(name));
+    showReviewed(); // a pinned file counts for more commits
     move(pin.firstChild, [{ transform: 'translateY(-6px) rotate(-14deg)' }, { transform: 'none' }], spatialFast);
   };
   hide.onclick = () => session.hide(name);
   check.onclick = () => {
-    session.reviewed.toggleFile(commitAt(current).hash, name);
+    session.reviewed.toggleFile(commitAt(onion.lastChange(name, current)), name);
     showReviewed();
     move(check.firstChild, [{ transform: 'scale(.5)' }, { transform: 'none' }], spatialFast);
   };
@@ -172,15 +173,20 @@ const showNote = panel => {
 
 // --- What has been reviewed ---
 // Hidden files count too, so these are all the files that it changed.
-const commitAt = i => ({ hash: onion.history[i].hash, files: onion.filesOf(i) });
-// Stub: it is not decided what the checkmark does on ALL, or on a pinned file that this commit didn't change. For now it
-// is not there. Nor is it decided how to untick one file of a commit that is marked as a whole, so then it is disabled.
+const commitAt = i => ({
+  hash: onion.history[i].hash,
+  files: onion.filesOf(i),
+  carried: onion.names.filter(name => session.isPinned(name) && isCarried(name, i)).map(file => ({ commit: onion.history[onion.lastChange(file, i)].hash, file })),
+});
+// A file that an earlier commit changed, and this one didn't.
+const isCarried = (name, i) => !onion.changed(name, i) && onion.lastChange(name, i) > 0;
+// Stub: it is not decided what the checkmark does on ALL, or on a pinned file that only a later commit changes. For now
+// it is not there.
 const showCheck = ({ name, check }) => {
-  check.hidden = current === onion.ALL || !onion.changed(name, current);
+  check.hidden = current === onion.ALL || !(onion.changed(name, current) || (session.isPinned(name) && isCarried(name, current)));
   if (check.hidden) return;
-  const { hash } = onion.history[current];
-  check.setAttribute('aria-pressed', session.reviewed.isFileReviewed(hash, name));
-  check.disabled = session.reviewed.isMarked(hash);
+  const commit = onion.history[onion.lastChange(name, current)].hash; // a pinned file keeps the tick of the commit that changed it
+  check.setAttribute('aria-pressed', session.reviewed.isFileReviewed({ commit, file: name }));
 };
 const commits = () => onion.history.slice(1).map((_, i) => commitAt(i + 1));
 // Stub: it is not decided how a reviewed commit or branch looks. For now its circle gets a small checkmark.

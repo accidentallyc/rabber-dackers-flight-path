@@ -28,10 +28,16 @@ export const createOnion = () => {
     } else if (event.type === 'done') complete = true;
   };
 
+  /** The last commit up to i that changed the file, or 0 when that is none. */
+  const lastChange = (name, i) => {
+    let last = i;
+    while (last > 0 && !changes[last].has(name)) last = last === ALL ? 0 : last - 1;
+    return last;
+  };
+
   // A binary file has no edits. That counts for one commit only: the file can be text before it or after it.
   const hasNoText = (name, i) => {
-    let last = i; // the last commit up to i that changed the file, or 0 when that is none
-    while (last > 0 && !changes[last].has(name)) last = last === ALL ? 0 : last - 1;
+    const last = lastChange(name, i);
     if (last === 0) return !!files.get(name).noText;
     const { noText, isTextAfter } = changes[last].get(name);
     return !!noText && (last === i || !isTextAfter);
@@ -52,7 +58,7 @@ export const createOnion = () => {
   };
 
   return {
-    add, history, names, hasNoText, load,
+    add, history, names, lastChange, hasNoText, load,
     get ALL() { return ALL; },
     get complete() { return complete; },
     changed: (name, i) => changes[i].has(name),

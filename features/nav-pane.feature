@@ -26,10 +26,10 @@ Feature: Nav Pane
 
         Scenario Outline: Local and remote branches are split by a divider
             Given "feature/mine" is a local branch
-            And "feature/theirs" is a remote branch
+            And "feature/theirs" is a branch on the remote "origin"
             When I open the dropdown in the <section> section
             Then I see "feature/mine" above the divider, with the local branches
-            And I see "feature/theirs" below the divider, with the remote branches
+            And I see "origin/feature/theirs" below the divider, with the remote branches
 
             Examples:
                 | section       |

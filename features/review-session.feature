@@ -31,7 +31,8 @@ Feature: Review Session
         # So there is no way to start clean yet
 
         Scenario: Restarting the server
-            Given I pinned "hello.txt" in the review session for "feature/one"
+            Given "feature/one" also changed "goodbye.txt"
+            And I pinned "hello.txt" in the review session for "feature/one"
             And I hid "goodbye.txt" there
             And I staged the comment "typo" on "hello.txt" there
             When the server is restarted

@@ -1,5 +1,6 @@
 // What the server keeps of a review session, so that it is still there after a restart. See server/session.
-// A saved item is { kind: 'pinned' or 'hidden', path }, { kind: 'started' } or { kind: 'comment', at, comment }.
+// A saved item is { kind: 'pinned' or 'hidden', path }, { kind: 'started' }, { kind: 'comment', at, comment }, or one of
+// the kinds in reviewed.js.
 
 const post = async change => {
   const response = await fetch('/api/session', { method: 'POST', body: JSON.stringify(change) });

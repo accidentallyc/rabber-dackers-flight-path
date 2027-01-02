@@ -192,7 +192,7 @@ const showCheck = ({ name, check }) => {
   check.setAttribute('aria-pressed', !check.hidden && changes.every(i => session.reviewed.isFileReviewed({ commit: onion.history[i].hash, file: name })));
 };
 const commits = () => onion.history.slice(1).map((_, i) => commitAt(i + 1));
-// Stub: it is not decided how a reviewed commit or branch looks. For now its circle gets a small checkmark.
+// The circle of a reviewed commit or branch gets a small checkmark.
 const showReviewed = () => {
   shown.forEach(showCheck);
   if (!onion.complete) return; // a commit could look reviewed while more of its files are on their way

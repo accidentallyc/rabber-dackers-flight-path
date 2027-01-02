@@ -57,7 +57,7 @@ Windows: the same, but the last line is `go build -o flight-path.exe .`
    | You are reviewing | What it does |
    | --- | --- |
    | `origin/feature/one` | Fetches that branch from `origin` |
-   | `feature/one` | Pulls it from the branch with the same name on its remote, or else from its upstream. If it isn't on a remote, it only loads it again |
+   | `feature/one` | Pulls it from its upstream. Without one, it takes the branch with the same name on `origin`, and if that isn't there either it only loads again |
 
    A pull only ever moves your branch forward. It never merges, rebases, forces or stashes, whatever your git settings are, and it runs no git hooks. When you have commits that aren't on the remote while the remote has new ones, or when it would overwrite a file that you changed or that git ignores, nothing happens to your branch and you see the error of the pull.
 

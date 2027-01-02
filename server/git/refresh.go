@@ -74,8 +74,8 @@ type source struct {
 
 // sourceOf finds where a local branch is pulled from. It is nil when that is nowhere.
 //
-// The branch with the same name on the remote comes first, because that is the one with the PR. Git itself would take
-// the upstream, but for a branch that was made with `git checkout -b feature/one origin/master` that is the target.
+// That is its upstream, like for any pull. Without one, it is the branch with the same name on origin, because a branch
+// that was pushed without -u has no upstream.
 func (r Repo) sourceOf(ctx context.Context, b Branch) (*source, error) {
 	out, err := r.output(ctx, "for-each-ref", "--format=%(upstream)%00%(upstream:remotename)%00%(upstream:remoteref)", b.Ref)
 	if err != nil {
@@ -85,21 +85,13 @@ func (r Repo) sourceOf(ctx context.Context, b Branch) (*source, error) {
 	if len(part) != 3 {
 		return nil, fmt.Errorf("unexpected line from git for-each-ref: %q", out)
 	}
-	upstream := source{remote: part[1], ref: part[2], copy: part[0]}
 	const thisRepo = "." // the upstream is another local branch
-	if upstream.remote == thisRepo {
-		upstream = source{}
+	if upstream := (source{remote: part[1], ref: part[2], copy: part[0]}); upstream.copy != "" && upstream.remote != thisRepo {
+		return &upstream, nil
 	}
-	sameName := source{remote: upstream.remote, ref: "refs/heads/" + b.Name}
-	if sameName.remote == "" {
-		sameName.remote = "origin"
-	}
-	sameName.copy = "refs/remotes/" + sameName.remote + "/" + b.Name
+	sameName := source{remote: "origin", ref: "refs/heads/" + b.Name, copy: "refs/remotes/origin/" + b.Name}
 	if _, err := r.output(ctx, "rev-parse", "--verify", "--quiet", "--end-of-options", sameName.copy); err == nil {
 		return &sameName, nil
-	}
-	if upstream.copy != "" {
-		return &upstream, nil
 	}
 	return nil, nil
 }

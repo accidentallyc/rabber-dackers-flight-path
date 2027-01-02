@@ -149,10 +149,6 @@ func TestPullMovesABranchForward(t *testing.T) {
 			p.git(p.yours, "branch", "-q", "--unset-upstream", "feature/one")
 			return ""
 		},
-		"made from the target": func(p places) string {
-			p.git(p.yours, "branch", "-q", "-u", "origin/master", "feature/one")
-			return ""
-		},
 		"made from a local branch": func(p places) string {
 			p.git(p.yours, "branch", "-q", "-u", "master", "feature/one")
 			return ""
@@ -180,6 +176,21 @@ func TestPullMovesABranchForward(t *testing.T) {
 				t.Errorf("the worktree has changes: %s", got)
 			}
 		})
+	}
+}
+
+func TestTheUpstreamComesBeforeTheSameName(t *testing.T) {
+	p := somewhere(t)
+	p.git(p.yours, "branch", "-q", "--no-track", "feature/new", "origin/master")
+	p.git(p.theirs, "push", "-q", "origin", "feature/one:feature/new")
+	p.git(p.yours, "fetch", "-q")
+	p.git(p.yours, "branch", "-q", "-u", "origin/master", "feature/new")
+	p.push("master", "b.txt", "newer master")
+	if err := p.pull("feature/new"); err != nil {
+		t.Fatal(err)
+	}
+	if got := p.git(p.yours, "log", "-1", "--format=%s", "feature/new"); got != "newer master" {
+		t.Errorf("feature/new is at %q", got)
 	}
 }
 

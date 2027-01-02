@@ -66,8 +66,13 @@ export const messageBox = (subject, { flight, room, onCancel, onStage, onSubmit 
     },
     /** Stops following the flight-review. */
     detach: () => flight.removeEventListener('change', box.showButtons),
-    /** The comment is on GitHub: the box stays, but there is nothing left to do with it. */
-    finish: () => { box.detach(); buttons.remove(); field.readOnly = true; },
+    /** The comment is on its way: the box stays, but there is nothing left to do with it. A badge can say where it is. */
+    finish: badge => {
+      box.detach();
+      buttons.remove();
+      field.readOnly = true;
+      if (badge) node.append(el('span', 'badge', badge));
+    },
     appear: () => move(node, [{ height: 0, overflow: 'clip' }, { height: node.offsetHeight + 'px', overflow: 'clip' }], spatial),
     close: () => {
       box.detach();

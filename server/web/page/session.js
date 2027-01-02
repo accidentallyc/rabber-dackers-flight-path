@@ -1,5 +1,6 @@
 // The review sessions: what you are doing on each branch. The server keeps them, so they are still there after a restart.
 import { createFlightReview } from './flight-review.js';
+import { createReviewed } from './reviewed.js';
 import { openSaved } from './saved.js';
 
 const sessions = new Map();
@@ -23,6 +24,7 @@ const createSession = saved => {
   };
   return Object.assign(session, {
     flight: createFlightReview(saved),
+    reviewed: createReviewed(saved),
     isPinned: file => pinned.has(file),
     togglePin: file => set('pinned', pinned, file, !pinned.has(file)),
     /** True when the path is hidden by itself, or by a folder that it is in. */

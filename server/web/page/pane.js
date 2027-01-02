@@ -44,6 +44,7 @@ export const showArrived = name => {
 
 /** Every change has arrived, so every commit can play now. */
 export const allArrived = () => {
+  showReviewed();
   if (wanted !== current) return go(wanted);
   updatePanels(); // adds the pinned files that the whole PR didn't change, such as one that a later commit deletes again
 };
@@ -173,7 +174,28 @@ const showCheck = ({ name, check }) => {
   check.setAttribute('aria-pressed', session.reviewed.isFileReviewed(hash, name));
   check.disabled = session.reviewed.isMarked(hash);
 };
-const showReviewed = () => shown.forEach(showCheck);
+const commits = () => onion.history.slice(1).map((_, i) => commitAt(i + 1));
+// Stub: it is not decided how a reviewed commit or branch looks. For now its circle gets a small checkmark.
+const showReviewed = () => {
+  shown.forEach(showCheck);
+  if (!onion.complete) return; // a commit could look reviewed while more of its files are on their way
+  const { reviewed } = session, all = commits();
+  const states = [...all.map(reviewed.isCommitReviewed), reviewed.isBranchReviewed(all)];
+  dots.forEach((dot, i) => {
+    dot.classList.toggle('reviewed', states[i]);
+    dot.setAttribute('aria-label', dot.label + (states[i] ? ', reviewed' : ''));
+  });
+};
+// Marks everything on the timeline circle that you are on, or unmarks it.
+const toggleReviewed = () => {
+  if (!onion.complete) return; // which files and commits there are is only known then
+  if (current === onion.ALL) session.reviewed.toggleBranch(commits());
+  // Stub: it is not decided how to unmark one commit while ALL is marked. For now only ALL does that.
+  else if (session.reviewed.isMarkedByAll(commitAt(current).hash)) return;
+  else session.reviewed.toggleCommit(commitAt(current));
+  showReviewed();
+  bounce(dots[current - 1]);
+};
 
 // --- The content of a panel is only loaded while the panel is on screen ---
 // Every line in the browser costs time, also in the panels that you are not looking at.
@@ -374,9 +396,10 @@ const drawTimeline = () => {
   dots = stops.map(({ short, letter, message }, i) => {
     const dot = el('button');
     dot.type = 'button';
-    dot.setAttribute('aria-label', `${short}: ${message}`);
+    dot.label = `${short}: ${message}`;
+    dot.setAttribute('aria-label', dot.label);
     dot.append(el('i', '', letter), el('span', '', short));
-    dot.onclick = () => go(i + 1);
+    dot.onclick = () => i + 1 === wanted ? toggleReviewed() : go(i + 1); // a marker always goes to its commit
     dot.message = message;
     return dot;
   });
@@ -386,12 +409,13 @@ const drawTimeline = () => {
   refresh.before(...dots);
   $('footer').hidden = false;
 };
+const bounce = dot => move(dot.firstChild, [{ transform: 'scale(.5)' }, { transform: 'scale(1)' }], spatialFast);
 const mark = commit => {
   $('message').textContent = dots[commit - 1].message;
   dots.forEach((dot, i) => i + 1 === commit ? dot.setAttribute('aria-current', 'step') : dot.removeAttribute('aria-current'));
   const dot = dots[commit - 1];
   timeline.scrollLeft = dot.offsetLeft - (timeline.clientWidth - dot.offsetWidth) / 2;
-  move(dot.firstChild, [{ transform: 'scale(.5)' }, { transform: 'scale(1)' }], spatialFast);
+  bounce(dot);
 };
 
 function go(commit) {

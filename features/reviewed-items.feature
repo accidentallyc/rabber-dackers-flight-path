@@ -38,3 +38,9 @@ Feature: Reviewed Items
             When all files in "aaa1" are reviewed
             And all files in "bbb2" are reviewed
             Then "feature/one" is in reviewed state
+
+        Scenario: A new commit comes in after the branch was reviewed
+            Given "feature/one" is in reviewed state
+            When the new commit "ccc3" comes in on "feature/one"
+            # Nothing resets it. The files in "ccc3" are not reviewed yet, so not all commits are
+            Then "feature/one" is not in reviewed state

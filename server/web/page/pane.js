@@ -8,6 +8,7 @@ const REPLAY = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.
 const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 5.1v13.8a1 1 0 0 0 1.5.9l11-6.9a1 1 0 0 0 0-1.8l-11-6.9A1 1 0 0 0 8 5.1z"/></svg>';
 const PAUSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7.5 5h2A1.5 1.5 0 0 1 11 6.5v11A1.5 1.5 0 0 1 9.5 19h-2A1.5 1.5 0 0 1 6 17.5v-11A1.5 1.5 0 0 1 7.5 5zM14.5 5h2A1.5 1.5 0 0 1 18 6.5v11a1.5 1.5 0 0 1-1.5 1.5h-2a1.5 1.5 0 0 1-1.5-1.5v-11A1.5 1.5 0 0 1 14.5 5z"/></svg>';
 const HIDE = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12s3.3-6 9-6 9 6 9 6-3.3 6-9 6-9-6-9-6ZM14.5 12a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0ZM4 4l16 16" ${stroke.replace('2.6', '2')}/></svg>`;
+const CHECK = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" ${stroke}/></svg>`;
 const LEAST = 240; // the smallest width of a panel
 
 const strip = $('strip'), timeline = $('timeline');
@@ -17,7 +18,10 @@ let onion = null, session = null, current = 0, wanted = 0, dots = [];
 
 // --- What the app does with the pane ---
 
-/** Starts on a new PR, at ALL. The panels appear while the patches arrive. `review` is its { branch, target, session }, with the refs of both branches. */
+/**
+ * Starts on a new PR, on the commit where its session left off, or else at ALL. `review` is its { branch, target, session }, with the refs of both branches.
+ * The panels of ALL appear while the patches arrive, and those of a commit once every change has arrived.
+ */
 export const open = (next, review) => {
   onion = next;
   session?.removeEventListener('hidden', updatePanels);
@@ -32,8 +36,11 @@ export const open = (next, review) => {
   strip.scrollLeft = 0;
   hideTip();
   drawTimeline();
-  current = wanted = onion.ALL;
-  mark(current);
+  // Your commit can be gone, such as after a rebase. Then you are on ALL.
+  const kept = onion.history.findIndex(commit => commit.hash === session.commit());
+  wanted = kept > 0 ? kept : onion.ALL;
+  current = wanted === onion.ALL ? wanted : 0; // 0 has no panels, so the ones of ALL don't flash by
+  mark(wanted);
 };
 
 /** A file changed in the whole PR has arrived. */
@@ -43,6 +50,7 @@ export const showArrived = name => {
 
 /** Every change has arrived, so every commit can play now. */
 export const allArrived = () => {
+  showReviewed();
   if (wanted !== current) return go(wanted);
   updatePanels(); // adds the pinned files that the whole PR didn't change, such as one that a later commit deletes again
 };
@@ -58,28 +66,36 @@ const isWanted = name => !session.isHidden(name) && (onion.changed(name, current
 const byPlace = (a, b) => session.isPinned(b.name) - session.isPinned(a.name) || a.place - b.place;
 
 const panelOf = name => {
-  const node = el('section', 'panel'), bar = el('div', 'bar'), pin = el('button'), hide = el('button'), player = el('button');
+  const node = el('section', 'panel'), bar = el('div', 'bar'), pin = el('button'), hide = el('button'), check = el('button'), player = el('button');
   const title = el('h2'), note = el('small'), file = el('div', 'file');
-  const panel = { name, place: onion.names.indexOf(name), node, file, note, player, run: 0 }; // reset gives it the rest
-  pin.type = hide.type = player.type = 'button';
+  const panel = { name, place: onion.names.indexOf(name), node, file, note, check, player, run: 0 }; // reset gives it the rest
+  pin.type = hide.type = check.type = player.type = 'button';
   pin.innerHTML = PIN;
   hide.innerHTML = HIDE;
+  check.innerHTML = CHECK;
   pin.setAttribute('aria-label', 'Pin ' + name);
   pin.setAttribute('aria-pressed', session.isPinned(name));
   hide.setAttribute('aria-label', 'Hide ' + name);
+  check.setAttribute('aria-label', `Mark ${name} as reviewed`);
   showTool(panel, 'Play'); // it waits until its content is there
   pin.onclick = () => {
     session.togglePin(name);
     pin.setAttribute('aria-pressed', session.isPinned(name));
+    showReviewed(); // a pinned file counts for more commits
     move(pin.firstChild, [{ transform: 'translateY(-6px) rotate(-14deg)' }, { transform: 'none' }], spatialFast);
   };
   hide.onclick = () => session.hide(name);
+  check.onclick = () => {
+    session.reviewed.toggleFile(changesOf(name).map(commitAt), name);
+    showReviewed();
+    move(check.firstChild, [{ transform: 'scale(.5)' }, { transform: 'none' }], spatialFast);
+  };
   player.onclick = () => tools[panel.tool].press(panel);
   file.tabIndex = 0;
   file.setAttribute('aria-label', 'Diff of ' + name);
   file.addEventListener('scroll', pump);
   title.append(name, note);
-  bar.append(pin, hide, player);
+  bar.append(pin, hide, check, player);
   node.append(bar, title, file);
   file.panel = panel;
   comments.attach(panel);
@@ -141,6 +157,7 @@ const reset = panel => {
   if (!panel.content?.covers(current)) panel.content = null;
   if (!panel.file.firstChild) panel.commit = current; // the commit of the text on screen, and so of the comments on it
   showNote(panel);
+  showCheck(panel);
   hideTip();
   loadSoon();
 };
@@ -151,6 +168,47 @@ const showNote = panel => {
     : onion.changed(panel.name, current) ? '' : 'not changed in this commit';
   panel.note.replaceWith(note);
   panel.note = note;
+};
+
+// --- What has been reviewed ---
+// Hidden files count too, so these are all the files that it changed.
+const commitAt = i => ({
+  hash: onion.history[i].hash,
+  files: onion.filesOf(i),
+  carried: onion.names.filter(name => session.isPinned(name) && isCarried(name, i)).map(file => ({ commit: onion.history[onion.lastChange(file, i)].hash, file })),
+});
+// A file that an earlier commit changed, and this one didn't.
+const isCarried = (name, i) => !onion.changed(name, i) && onion.lastChange(name, i) > 0;
+// The numbers of the commits that the checkmark of a file is for. On ALL that is every commit that changed it. A pinned
+// file keeps the tick of the last commit that changed it, and has none when only a later commit does.
+const changesOf = name => {
+  if (current === onion.ALL) return onion.complete ? onion.history.flatMap((_, i) => i && onion.changed(name, i) ? [i] : []) : [];
+  return onion.changed(name, current) || (session.isPinned(name) && isCarried(name, current)) ? [onion.lastChange(name, current)] : [];
+};
+const showCheck = ({ name, check }) => {
+  const changes = changesOf(name);
+  check.hidden = !changes.length;
+  check.setAttribute('aria-pressed', !check.hidden && changes.every(i => session.reviewed.isFileReviewed({ commit: onion.history[i].hash, file: name })));
+};
+const commits = () => onion.history.slice(1).map((_, i) => commitAt(i + 1));
+// The circle of a reviewed commit or branch gets a small checkmark.
+const showReviewed = () => {
+  shown.forEach(showCheck);
+  if (!onion.complete) return; // a commit could look reviewed while more of its files are on their way
+  const { reviewed } = session, all = commits();
+  const states = [...all.map(reviewed.isCommitReviewed), reviewed.isBranchReviewed(all)];
+  dots.forEach((dot, i) => {
+    dot.classList.toggle('reviewed', states[i]);
+    dot.setAttribute('aria-label', dot.label + (states[i] ? ', reviewed' : ''));
+  });
+};
+// Marks everything on the timeline circle that you are on, or unmarks it.
+const toggleReviewed = () => {
+  if (!onion.complete || isWaiting()) return; // which files and commits there are is only known then
+  if (current === onion.ALL) session.reviewed.toggleBranch(commits());
+  else session.reviewed.toggleCommit(commitAt(current));
+  showReviewed();
+  bounce(dots[current - 1]);
 };
 
 // --- The content of a panel is only loaded while the panel is on screen ---
@@ -352,9 +410,10 @@ const drawTimeline = () => {
   dots = stops.map(({ short, letter, message }, i) => {
     const dot = el('button');
     dot.type = 'button';
-    dot.setAttribute('aria-label', `${short}: ${message}`);
+    dot.label = `${short}: ${message}`;
+    dot.setAttribute('aria-label', dot.label);
     dot.append(el('i', '', letter), el('span', '', short));
-    dot.onclick = () => go(i + 1);
+    dot.onclick = () => i + 1 === wanted ? toggleReviewed() : go(i + 1); // a marker always goes to its commit
     dot.message = message;
     return dot;
   });
@@ -364,16 +423,18 @@ const drawTimeline = () => {
   refresh.before(...dots);
   $('footer').hidden = false;
 };
+const bounce = dot => move(dot.firstChild, [{ transform: 'scale(.5)' }, { transform: 'scale(1)' }], spatialFast);
 const mark = commit => {
   $('message').textContent = dots[commit - 1].message;
   dots.forEach((dot, i) => i + 1 === commit ? dot.setAttribute('aria-current', 'step') : dot.removeAttribute('aria-current'));
   const dot = dots[commit - 1];
   timeline.scrollLeft = dot.offsetLeft - (timeline.clientWidth - dot.offsetWidth) / 2;
-  move(dot.firstChild, [{ transform: 'scale(.5)' }, { transform: 'scale(1)' }], spatialFast);
+  bounce(dot);
 };
 
 function go(commit) {
   wanted = commit;
+  session.goTo(onion.history[commit]?.hash ?? null); // ALL has no hash of its own
   mark(commit);
   // Which files a commit changed is only known once everything has arrived. And the markers need every commit. ALL has no markers, so it never waits.
   if (commit !== onion.ALL && !onion.complete) return strip.dispatchEvent(new Event('waiting'));

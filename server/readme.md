@@ -61,7 +61,7 @@ Windows: the same, but the last line is `go build -o flight-path.exe .`
 
    A pull only ever moves your branch forward. It never merges, rebases, forces or stashes, whatever your git settings are, and it runs no git hooks. When you have commits that aren't on the remote while the remote has new ones, or when it would overwrite a file that you changed or that git ignores, nothing happens to your branch and you see the error of the pull.
 
-Your pins, hidden files and staged comments are saved for each branch, so they are still there after you restart the server. They are in `flight-path/sessions`, in `~/.config` on Linux, `~/Library/Application Support` on macOS, and `%AppData%` on Windows. Only your own account can read them. There is no button yet to start clean. Until then, stop the server and delete the folder of the repository in there.
+Your pins, staged comments and other items bespoke to the review session are saved for each branch, so they are still there after you restart the server. They are in `flight-path/sessions`, in `~/.config` on Linux, `~/Library/Application Support` on macOS, and `%AppData%` on Windows. Only your own account can read them. There is no button yet to start clean. Until then, stop the server and delete the folder of the repository in there.
 
 Keep it running while you review, because the page only loads the content of a file while its panel is on screen. Press Ctrl+C in the terminal to stop it.
 
@@ -99,6 +99,7 @@ server/flight-path -port 4402 /tmp/fixture
 node .agents/skills/pr-browser-check/bin/check.mjs http://localhost:4402 --checks server/checks/page.checks.mjs
 node .agents/skills/pr-browser-check/bin/check.mjs http://localhost:4402 --checks server/checks/comments.checks.mjs
 node .agents/skills/pr-browser-check/bin/check.mjs http://localhost:4402 --checks server/checks/session.checks.mjs
+node .agents/skills/pr-browser-check/bin/check.mjs http://localhost:4402 --checks server/checks/reviewed.checks.mjs
 node .agents/skills/pr-browser-check/bin/check.mjs http://localhost:4402 --checks server/checks/notifications.checks.mjs
 node .agents/skills/pr-browser-check/bin/check.mjs http://localhost:4402 --checks server/checks/remote.checks.mjs
 node .agents/skills/pr-browser-check/bin/check.mjs http://localhost:4402 --checks server/checks/restart.checks.mjs

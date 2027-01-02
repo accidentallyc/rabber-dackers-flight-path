@@ -1,7 +1,7 @@
 // Checks for local and remote branches, and for refreshing them. They start servers of their own, on a real remote.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { load } from './helpers.mjs';
+import { go, load, panels, selected } from './helpers.mjs';
 import { withRemote } from './own-server.mjs';
 
 const FAST = { reducedMotion: 'reduce' };
@@ -50,6 +50,32 @@ export default {
     await refresh(page);
     equal(await commits(page), ['Change two files', 'fff6'], 'commits');
     equal(await page.locator('.notification').count(), 0, 'notifications');
+  }),
+  'refreshing keeps me on the commit I was on': withRemotePage(async ({ page, equal, push }) => {
+    await load(page, 'feature/one');
+    await page.evaluate(() => { // every panel that ever shows
+      window.seen = [];
+      new MutationObserver(all => seen.push(...all.flatMap(m => [...m.addedNodes]).filter(n => n.matches('.panel')).map(n => n.querySelector('h2').firstChild.data))).observe(document.querySelector('#strip'), { childList: true });
+    });
+    push('feature/one', 'fff6', { 'hello.txt': 'newer\n' });
+    await refresh(page);
+    equal(await selected(page), 'ALL', 'selected, after a refresh on ALL');
+    await go(page, 2);
+    const commit = await selected(page);
+    push('feature/one', 'fff7', { 'goodbye.txt': 'newest\n' });
+    await page.evaluate(() => { seen.length = 0; });
+    await refresh(page);
+    await page.waitForFunction(() => document.querySelector('.panel'));
+    equal(await commits(page), ['Change two files', 'fff6', 'fff7'], 'commits');
+    equal(await selected(page), commit, 'selected');
+    equal(await panels(page), ['hello.txt'], 'panels');
+    equal(await page.evaluate(() => seen), ['hello.txt'], 'panels that showed while it loaded');
+    equal(await page.locator('#status').isVisible(), false, 'the status is still there');
+    await page.evaluate(() => { window.before = onionDiff; });
+    await page.selectOption('#branch', { label: 'feature/two' });
+    await page.click('#refresh'); // right away, so this is the first time that feature/two loads
+    await page.waitForFunction(() => onionDiff !== before && onionDiff.complete);
+    equal(await selected(page), 'ALL', 'selected on another branch');
   }),
   'a local branch that can not be pulled cleanly says so, and still loads': withRemotePage(async ({ page, equal, shot, push, commit, yours }) => {
     await load(page, 'feature/one');

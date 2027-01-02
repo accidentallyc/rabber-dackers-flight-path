@@ -1,5 +1,5 @@
 // Checks for review sessions, on the repository from fixture.mjs. Nothing reaches GitHub: the answers of the server are made up here.
-import { choose, go, load, panels, plays, press, textAt } from './helpers.mjs';
+import { choose, go, load, panels, plays, press, selected, textAt } from './helpers.mjs';
 
 const FAST = { reducedMotion: 'reduce' };
 // Both of these branches show docs/list.txt at ALL.
@@ -38,6 +38,23 @@ export default {
     await go(page, 2);
     equal(await panels(page), ['docs/list.txt', 'hello.txt', 'goodbye.txt'], 'panels of commit 2');
   },
+  'going back to a branch puts me on the same commit': async ({ open, equal }) => {
+    const page = await open(FAST);
+    await load(page, 'feature/one');
+    equal(await selected(page), 'ALL', 'selected the first time');
+    await go(page, 2);
+    const commit = await selected(page);
+    await swap(page, 'feature/two');
+    equal(await selected(page), 'ALL', 'selected on feature/two');
+    await swap(page, 'feature/one');
+    equal(await selected(page), commit, 'selected after going back');
+    await page.waitForFunction(() => document.querySelectorAll('.panel').length === 2, null, { timeout: 5000 }).catch(() => {});
+    equal(await panels(page), ['goodbye.txt', 'hello.txt'], 'panels after going back');
+    await go(page, 6);
+    await swap(page, 'feature/two');
+    await swap(page, 'feature/one');
+    equal(await selected(page), 'ALL', 'selected after leaving it on ALL');
+  },
   'pinned panels are on the left on every commit': async ({ open, equal, shot }) => {
     const page = await open(FAST);
     await load(page, 'feature/one');
@@ -56,7 +73,7 @@ export default {
     const page = await open(FAST);
     await load(page, 'feature/one');
     await page.getByRole('button', { name: 'Replay docs/list.txt', exact: true }).waitFor(); // it has played
-    equal(await page.locator('.panel').first().locator('.bar button').evaluateAll(all => all.map(b => b.ariaLabel)), ['Pin docs/list.txt', 'Hide docs/list.txt', 'Replay docs/list.txt'], 'tools');
+    equal(await page.locator('.panel').first().locator('.bar button:visible').evaluateAll(all => all.map(b => b.ariaLabel)), ['Pin docs/list.txt', 'Hide docs/list.txt', 'Mark docs/list.txt as reviewed', 'Replay docs/list.txt'], 'tools');
     await shot(page, 'hide-button');
     await press(page, 'Hide docs/notes.txt'); // between two others
     equal(await strip(page), 'docs/list.txt | goodbye.txt | hello.txt', 'panels of ALL');
@@ -186,6 +203,7 @@ export default {
     await load(page, 'feature/two');
     await go(page, 3);
     await pin(page, 'brief.txt');
+    await go(page, 5); // ALL, because a refresh stays where I am
     await page.evaluate(() => { window.before = onionDiff; });
     await page.click('#refresh');
     await page.waitForFunction(() => onionDiff !== before && onionDiff.complete);

@@ -1,5 +1,5 @@
 Feature: Review Session
-    # What you are doing on one branch. For the moment it holds the current flight-review, the pinned files and the hidden files.
+    # What you are doing on one branch. It holds the current flight-review, the pinned files and other items bespoke to the review session.
     # See review-pane-comments.feature for the flight-review, and review-pane-onion-diff.feature for pinning and hiding
 
     Background:
@@ -41,6 +41,14 @@ Feature: Review Session
             And "hello.txt" is pinned
             And I don't see a diff panel for "goodbye.txt"
             And I see "typo" in the list of staged comments
+
+    Rule: A review session remembers the commit I was on
+
+        Scenario: Going back to a branch puts me on the same commit
+            Given I was on commit "ccc3" in the review session for "feature/one"
+            And I swapped to the review session for "feature/two"
+            When the review pane loads "feature/one" again
+            Then I am on commit "ccc3"
 
     Rule: A review session holds its own pinned files
 

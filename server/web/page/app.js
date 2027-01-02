@@ -39,7 +39,7 @@ const getLatest = async ({ branch }, signal) => {
   const { pullError } = await response.json();
   if (pullError) notifyErrorStub(pullError);
 };
-// Loads the same branch again, with its newest commits. Simple on purpose: it starts at ALL, like any load.
+// Loads the same branch again, with its newest commits. You stay on your commit, because the review session remembers it.
 $('refresh').onclick = () => {
   move($('refresh').firstChild, [{ transform: 'none' }, { transform: 'rotate(1turn)' }], spatial);
   change(chosen, { grace: 0, prepare: getLatest });

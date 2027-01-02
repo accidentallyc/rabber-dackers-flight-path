@@ -3,6 +3,9 @@ import { choose, entries, go, load, panelOf, panels, plays, press, scrollTo, sel
 
 const FAST = { reducedMotion: 'reduce' };
 
+// Plays ALL of feature/one from the start. Not by pressing ALL twice, because that marks it as reviewed.
+const replayAll = async page => { await go(page, 1); await go(page, 6); };
+
 export default {
   'the app opens empty, with master as the target': async ({ open, ok, equal }) => {
     const page = await open();
@@ -214,7 +217,7 @@ export default {
     const look = name => panelOf(page, name).locator('.file').evaluate(f => f.innerHTML + f.getAnimations({ subtree: true }).map(a => a.currentTime));
     const end = name => textAt(page, name, 6);
     await load(page, 'feature/one');
-    await go(page, 6); // plays ALL from the start
+    await replayAll(page);
     await shows('Pause', FIRST);
     await shows('Play', SECOND);
     await shot(page, 'play-pause');
@@ -243,7 +246,7 @@ export default {
     const page = await open();
     const shows = (tool, name) => page.getByRole('button', { name: `${tool} ${name}`, exact: true }).waitFor({ timeout: 8000 }).catch(() => ok(false, `no ${tool} button on ${name}`));
     await load(page, 'feature/one');
-    await go(page, 6);
+    await replayAll(page);
     await shows('Pause', FIRST);
     await press(page, 'Play ' + SECOND);
     await shows('Pause', SECOND);
@@ -320,7 +323,7 @@ export default {
   'the next panel gets its turn when one is paused': async ({ open, ok }) => {
     const page = await open();
     await load(page, 'feature/one');
-    await go(page, 6);
+    await replayAll(page);
     await press(page, 'Pause docs/list.txt');
     await page.getByRole('button', { name: 'Pause docs/notes.txt', exact: true }).waitFor({ timeout: 2000 }).catch(() => ok(false, 'docs/notes.txt does not start'));
   },

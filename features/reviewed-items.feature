@@ -47,7 +47,7 @@ Feature: Reviewed Items
             Then "feature/one" is not in reviewed state
 
     Rule: The checkmark of a diff panel toggles one file as reviewed
-        # It is for the commit I am on
+        # It is for the commit I am on. On ALL it is for every commit that changed the file
 
         Scenario: The checkmark
             When I am on commit "aaa1"
@@ -71,6 +71,14 @@ Feature: Reviewed Items
             Then "hello.txt" is not in reviewed state for "aaa1"
             And "aaa1" is not in reviewed state
             And "feature/one" is not in reviewed state
+
+        Scenario: Ticking a file on ALL
+            # For when I don't really care about the file
+            Given ALL is selected
+            When I press the checkmark on the diff panel for "hello.txt"
+            Then "hello.txt" is in reviewed state for "aaa1"
+            And "hello.txt" is in reviewed state for "bbb2"
+            And "goodbye.txt" is not in reviewed state for "aaa1"
 
     Rule: A pinned file keeps its tick on commits that didn't change it
         # A commit counts its own changes and my pinned files

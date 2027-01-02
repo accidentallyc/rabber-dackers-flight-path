@@ -59,7 +59,7 @@ Windows: the same, but the last line is `go build -o flight-path.exe .`
    | `origin/feature/one` | Fetches that branch from `origin` |
    | `feature/one` | Pulls it from the branch with the same name on its remote, or else from its upstream. If it isn't on a remote, it only loads it again |
 
-   A pull only ever moves your branch forward. It never merges, rebases, forces or stashes, whatever your git settings are, and it runs no git hooks. When you have commits that aren't on the remote while the remote has new ones, or when it would overwrite a file that you changed or that git ignores, nothing happens to your branch and you see `feature/one can't be pulled`. The reason is in the terminal.
+   A pull only ever moves your branch forward. It never merges, rebases, forces or stashes, whatever your git settings are, and it runs no git hooks. When you have commits that aren't on the remote while the remote has new ones, or when it would overwrite a file that you changed or that git ignores, nothing happens to your branch and you see the error of the pull.
 
 Your pins, hidden files and staged comments are saved for each branch, so they are still there after you restart the server. They are in `flight-path/sessions`, in `~/.config` on Linux, `~/Library/Application Support` on macOS, and `%AppData%` on Windows. Only your own account can read them. There is no button yet to start clean. Until then, stop the server and delete the folder of the repository in there.
 

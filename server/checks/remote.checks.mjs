@@ -1,4 +1,6 @@
 // Checks for local and remote branches, and for refreshing them. They start servers of their own, on a real remote.
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { load } from './helpers.mjs';
 import { withRemote } from './own-server.mjs';
 
@@ -54,8 +56,18 @@ export default {
     push('feature/one', 'fff6', { 'hello.txt': 'newer\n' });
     commit(yours, 'feature/one', 'My own', { 'goodbye.txt': 'mine\n' });
     await refresh(page);
-    equal(await page.locator('.notification').allTextContents(), ["feature/one can't be pulled"], 'notifications');
+    equal(await page.locator('.notification').allTextContents(), ['Not possible to fast-forward: your branch and the one on the remote both have new commits.'], 'notifications');
     equal(await commits(page), ['Change two files', 'My own'], 'commits');
+  }),
+  'a pull that would overwrite my changes shows the error of git': withRemotePage(async ({ page, ok, shot, push, git, yours }) => {
+    git(yours, 'checkout', '-q', 'feature/one');
+    await load(page, 'feature/one');
+    push('feature/one', 'fff6', { 'hello.txt': 'newer\n' });
+    writeFileSync(join(yours, 'hello.txt'), 'half done\n');
+    await refresh(page);
+    const said = await page.locator('.notification').textContent();
+    ok(said.includes('Your local changes') && said.includes('hello.txt'), `it says ${said}`);
+    ok(readFileSync(join(yours, 'hello.txt'), 'utf8') === 'half done\n', 'my change is gone');
     await shot(page, 'can-not-be-pulled');
   }),
   'a remote branch that can not be fetched says why': withRemotePage(async ({ page, ok, equal, shot, git, yours }) => {

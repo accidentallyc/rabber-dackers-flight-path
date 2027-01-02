@@ -14,8 +14,9 @@ import (
 // It only ever moves a local branch forward. It never forces, merges, rebases, resets or stashes, whatever the user's
 // own git settings say. So your work stays as it was when a pull isn't clean.
 
-// ErrNotClean says that a branch can't simply move forward to what is on the remote.
-var ErrNotClean = errors.New("it can't be pulled cleanly")
+// ErrDiverged says that a branch can't simply move forward to what is on the remote. People see this text, next to
+// the ones from git itself.
+var ErrDiverged = errors.New("Not possible to fast-forward: your branch and the one on the remote both have new commits.")
 
 // How long a remote can take. Otherwise one that never answers would keep the page waiting for ever.
 const fetchLimit = 2 * time.Minute
@@ -51,7 +52,7 @@ func (r Repo) Pull(ctx context.Context, b Branch) error {
 	case theirs == 0:
 		return nil
 	case mine > 0:
-		return ErrNotClean
+		return ErrDiverged
 	case folder == "":
 		// Without a "+", git refuses anything but moving forward. It also refuses when the branch was checked out by now.
 		_, err = r.change(ctx, "fetch", "--no-write-fetch-head", "--no-tags", "--no-recurse-submodules", "--", ".", from.copy+":"+b.Ref)
@@ -61,10 +62,7 @@ func (r Repo) Pull(ctx context.Context, b Branch) error {
 			"--no-overwrite-ignore", // otherwise a file like .env could be lost without a word
 			"--end-of-options", from.copy)
 	}
-	if err != nil { // such as a file that you changed and didn't commit
-		return errors.Join(ErrNotClean, err)
-	}
-	return nil
+	return err // such as a file that you changed and didn't commit
 }
 
 // source is where a branch gets its commits from.

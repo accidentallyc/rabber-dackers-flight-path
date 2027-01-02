@@ -121,7 +121,7 @@ func TestFetchFollowsARewrittenBranch(t *testing.T) {
 	if got := p.git(p.yours, "log", "-1", "--format=%s", "origin/feature/one"); got != "rewritten" {
 		t.Errorf("origin/feature/one is at %q", got)
 	}
-	if err := p.pull("feature/one"); !errors.Is(err, ErrNotClean) {
+	if err := p.pull("feature/one"); !errors.Is(err, ErrDiverged) {
 		t.Errorf("pulling it into the local branch gave %v", err)
 	}
 }
@@ -304,8 +304,8 @@ func TestPullKeepsIgnoredFiles(t *testing.T) {
 	os.WriteFile(filepath.Join(p.yours, ".git/info/exclude"), []byte(".env\n"), 0o600)
 	os.WriteFile(env, []byte("mine"), 0o600)
 	p.push("feature/one", ".env", "theirs")
-	if err := p.pull("feature/one"); !errors.Is(err, ErrNotClean) {
-		t.Errorf("got %v", err)
+	if err := p.pull("feature/one"); err == nil || !strings.Contains(err.Error(), ".env") {
+		t.Errorf("got %v, want the error of git", err)
 	}
 	if got, _ := os.ReadFile(env); string(got) != "mine" {
 		t.Errorf(".env has %q", got)

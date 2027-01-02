@@ -36,7 +36,8 @@ const getLatest = async ({ branch }, signal) => {
   const response = await fetch('/api/refresh', { method: 'POST', body: JSON.stringify({ branch: branch.ref }), signal });
   if (!response.ok) throw new Error((await response.text()).trim());
   // The branch still loads then, because you can have new commits of your own.
-  if ((await response.json()).cantBePulled) notifyErrorStub(`${branch.name} can't be pulled`);
+  const { pullError } = await response.json();
+  if (pullError) notifyErrorStub(pullError);
 };
 // Loads the same branch again, with its newest commits. Simple on purpose: it starts at ALL, like any load.
 $('refresh').onclick = () => {

@@ -3,7 +3,6 @@ package web
 import (
 	"context"
 	"encoding/json"
-	"log"
 	"net/http"
 	"sync"
 
@@ -12,8 +11,8 @@ import (
 
 // refreshed says how getting the newest commits went.
 type refreshed struct {
-	// CantBePulled is an answer and not a failure: the branch on this computer is as it was, and can still be reviewed.
-	CantBePulled bool `json:"cantBePulled"`
+	// PullError is an answer and not a failure: the branch on this computer is as it was, and can still be reviewed.
+	PullError string `json:"pullError,omitempty"`
 }
 
 // refresher gets the newest commits of a branch. One at a time, because two git commands on one branch get in each other's way.
@@ -45,10 +44,7 @@ func (f *refresher) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	} else if err := f.repo.Pull(ctx, *branch); err != nil {
-		// The text of the notification is fixed, so the reason is only in the terminal. It is quoted, because the
-		// remote can have written a part of it.
-		log.Printf("%s can't be pulled: %q", branch.Name, err)
-		answer.CantBePulled = true
+		answer.PullError = err.Error()
 	}
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(answer)

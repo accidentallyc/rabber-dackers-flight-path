@@ -95,6 +95,19 @@ func remoteOf(name string, remotes []string) string {
 	return longest
 }
 
+// OwnerOf gives the owner in the address of a remote, such as "papa" for github.com/papa/repo. It is "" when there is none.
+func (r Repo) OwnerOf(ctx context.Context, remote string) string {
+	address, err := r.output(ctx, "remote", "get-url", "--", remote)
+	if err != nil {
+		return ""
+	}
+	part := strings.FieldsFunc(strings.TrimSpace(address), func(c rune) bool { return c == '/' || c == ':' })
+	if !strings.Contains(address, ":") || len(part) < 3 { // a folder on this computer
+		return ""
+	}
+	return part[len(part)-2]
+}
+
 // Range finds the commits that are on branch and not on target.
 //
 // The base is where the branch started (H1), even when target has newer commits.

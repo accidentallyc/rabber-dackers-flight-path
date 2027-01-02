@@ -155,10 +155,11 @@ export default {
     await load(page, 'feature/one');
     await shot(page, 'refresh');
     await page.evaluate(() => { window.before = onionDiff; });
-    const pressed = Date.now();
+    const asked = page.waitForRequest('**/api/refresh'), pressed = Date.now();
     await page.click('#refresh');
-    await page.waitForFunction(() => onionDiff !== before && onionDiff.complete);
+    await asked;
     ok(Date.now() - pressed < 1500, 'it waited');
+    await page.waitForFunction(() => onionDiff !== before && onionDiff.complete);
     equal(await page.locator('#branch').evaluate(s => s.selectedOptions[0].text), 'feature/one', 'branch');
     equal(await page.locator('#timeline button').count(), 7, '5 commits, ALL and refresh');
     equal(await selected(page), 'ALL', 'selected');

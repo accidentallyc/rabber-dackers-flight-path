@@ -17,6 +17,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 // Store has the review sessions of one repository.
@@ -38,7 +39,11 @@ func nameOf(text string) string {
 	return hex.EncodeToString(sum[:12])
 }
 
-const ending = ".json"
+const (
+	ending = ".json"
+	// A sent comment leaves an empty file with this ending, so that a page or server that still shows it can't send it again.
+	sentEnding = ".sent"
+)
 
 func (s Store) branch(ref string) string { return filepath.Join(s.Folder, nameOf(ref)) }
 
@@ -57,6 +62,9 @@ func (s Store) Items(ref string) ([]json.RawMessage, error) {
 			continue
 		}
 		path := filepath.Join(s.branch(ref), f.Name())
+		if exists(strings.TrimSuffix(path, ending) + sentEnding) { // it could not be removed after sending
+			continue
+		}
 		item, err := os.ReadFile(path)
 		if errors.Is(err, fs.ErrNotExist) { // removed just now
 			continue
@@ -99,4 +107,25 @@ func (s Store) Remove(ref, id string) error {
 		return err
 	}
 	return nil
+}
+
+// MarkSent removes a comment that is on GitHub, and remembers only that it was sent.
+func (s Store) MarkSent(ref, id string) error {
+	err := os.MkdirAll(s.branch(ref), 0o700)
+	if err == nil {
+		err = os.WriteFile(s.sentPath(ref, id), nil, 0o600)
+	}
+	return errors.Join(err, s.Remove(ref, id))
+}
+
+// WasSent says if MarkSent was called for this comment, by any server.
+func (s Store) WasSent(ref, id string) bool { return exists(s.sentPath(ref, id)) }
+
+func (s Store) sentPath(ref, id string) string {
+	return filepath.Join(s.branch(ref), nameOf(id)+sentEnding)
+}
+
+func exists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
 }

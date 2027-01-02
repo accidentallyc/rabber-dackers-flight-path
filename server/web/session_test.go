@@ -72,9 +72,8 @@ func TestASentCommentIsForgottenAndNeverSentTwice(t *testing.T) {
 	store.Put("refs/heads/master", "good", []byte(`"good"`))
 	store.Put("refs/heads/master", "bad", []byte(`"bad"`))
 	api := &refusing{text: "bad"}
-	handler := Handler(repo, github.Client{API: api}, store)
-	for range 2 { // the second time is from another page, that still shows both
-		ask(handler, "POST", "/api/flight-review", page, "["+comment("good")+","+comment("bad")+"]")
+	for range 2 { // the second time is from a page that still shows both, after a restart or on another server
+		ask(Handler(repo, github.Client{API: api}, store), "POST", "/api/flight-review", page, "["+comment("good")+","+comment("bad")+"]")
 	}
 	if api.posted != 1 {
 		t.Errorf("posted %d times", api.posted)

@@ -51,11 +51,15 @@ func check(ctx context.Context, repo git.Repo, c written) (github.Comment, error
 	if strings.TrimSpace(c.Text) == "" {
 		return github.Comment{}, errors.New("the comment is empty")
 	}
+	owner := ""
+	if branch.Remote != "" {
+		owner = repo.OwnerOf(ctx, branch.Remote)
+	}
 	if c.OnPR {
 		if c.File != "" {
 			return github.Comment{}, errors.New("a comment on the whole PR can't have a file")
 		}
-		return github.Comment{Branch: branch.NameOnRemote, Target: target.NameOnRemote, OnPR: true, Text: c.Text}, nil
+		return github.Comment{Owner: owner, Branch: branch.NameOnRemote, Target: target.NameOnRemote, OnPR: true, Text: c.Text}, nil
 	}
 	if c.File == "" {
 		return github.Comment{}, errors.New("the comment has no file")
@@ -63,7 +67,7 @@ func check(ctx context.Context, repo git.Repo, c written) (github.Comment, error
 	if !repo.HasCommit(ctx, c.Commit) {
 		return github.Comment{}, errors.New("no such commit")
 	}
-	return github.Comment{Branch: branch.NameOnRemote, Target: target.NameOnRemote, Commit: c.Commit, OnAll: c.OnAll,
+	return github.Comment{Owner: owner, Branch: branch.NameOnRemote, Target: target.NameOnRemote, Commit: c.Commit, OnAll: c.OnAll,
 		File: c.File, FirstLine: c.FirstLine, LastLine: c.LastLine, Text: c.Text}, nil
 }
 
@@ -109,7 +113,6 @@ type flusher struct {
 	hub      github.Client
 	sessions session.Store
 	busy     sync.Mutex // one at a time, so two pages can't send the same comment together
-	sent     map[string]bool
 }
 
 // forget takes a comment that is on GitHub out of its review session. The server does that and not the page, because
@@ -118,9 +121,8 @@ func (f *flusher) forget(c written) {
 	if c.ID == "" {
 		return
 	}
-	f.sent[c.ID] = true
-	if err := f.sessions.Remove(c.Branch, c.ID); err != nil {
-		log.Printf("a comment on %q was sent, but it is still saved as staged: %v", c.File, err)
+	if err := f.sessions.MarkSent(c.Branch, c.ID); err != nil {
+		log.Printf("a comment on %q was sent, but it can still be saved as staged: %v", c.File, err)
 	}
 }
 
@@ -146,7 +148,7 @@ func (f *flusher) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	var ready []github.Comment
 	var places []int // where each of them is in all
 	for i, c := range all {
-		if f.sent[c.ID] { // from another page that has the same branch open
+		if c.ID != "" && f.sessions.WasSent(c.Branch, c.ID) { // another page or server still shows it
 			report(i, nil)
 			continue
 		}

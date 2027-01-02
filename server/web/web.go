@@ -32,7 +32,7 @@ func Handler(repo git.Repo, hub github.Client, sessions session.Store) http.Hand
 	mux.HandleFunc("GET /api/content", func(w http.ResponseWriter, r *http.Request) { content(w, r, repo) })
 	mux.Handle("POST /api/refresh", &refresher{repo: repo})
 	mux.HandleFunc("POST /api/comment", func(w http.ResponseWriter, r *http.Request) { comment(w, r, repo, hub) })
-	mux.Handle("POST /api/flight-review", &flusher{repo: repo, hub: hub, sessions: sessions, sent: map[string]bool{}})
+	mux.Handle("POST /api/flight-review", &flusher{repo: repo, hub: hub, sessions: sessions})
 	mux.HandleFunc("GET /api/session", func(w http.ResponseWriter, r *http.Request) { showSession(w, r, sessions) })
 	mux.HandleFunc("POST /api/session", func(w http.ResponseWriter, r *http.Request) { saveSession(w, r, sessions) })
 	return localOnly(sameOrigin(mux))

@@ -5,8 +5,8 @@ Feature: Nav Pane
         # Two icons, each with its own panel: the branch explorer, and below it the staged review pane. See staged-review-pane.feature
 
         Scenario: Selecting an icon
-            When I select the branch explorer icon
-            Then the panel shows the branch explorer
+            When I select the "staged review" icon
+            Then the panel shows the "staged review"
 
         Scenario: Collapsing the panel
             Given the panel is open

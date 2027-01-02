@@ -171,6 +171,7 @@ const showNote = panel => {
 };
 
 // --- What has been reviewed ---
+// Stub: it is not decided whether hidden files count for a commit. For now they do, so its files are all that it changed.
 const commitAt = i => ({ hash: onion.history[i].hash, files: onion.filesOf(i) });
 // Stub: it is not decided what the checkmark does on ALL, or on a pinned file that this commit didn't change. For now it
 // is not there. Nor is it decided how to untick one file of a commit that is marked as a whole, so then it is disabled.
@@ -195,7 +196,7 @@ const showReviewed = () => {
 };
 // Marks everything on the timeline circle that you are on, or unmarks it.
 const toggleReviewed = () => {
-  if (!onion.complete) return; // which files and commits there are is only known then
+  if (!onion.complete || isWaiting()) return; // which files and commits there are is only known then
   if (current === onion.ALL) session.reviewed.toggleBranch(commits());
   // Stub: it is not decided how to unmark one commit while ALL is marked. For now only ALL does that.
   else if (session.reviewed.isMarkedByAll(commitAt(current).hash)) return;

@@ -36,6 +36,14 @@ Feature: Nav Pane
                 | branch        |
                 | target branch |
 
+        Scenario: A branch that is both local and remote
+            # The two copies can have different commits
+            Given "feature/one" is a local branch
+            And "feature/one" is also a branch on the remote "origin"
+            When I open the branch section
+            Then I see "feature/one" above the divider
+            And I see "origin/feature/one" below the divider
+
         Scenario: The target branch is master by default
             # To discuss later
             When I have not chosen a target branch

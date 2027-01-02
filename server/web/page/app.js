@@ -2,6 +2,7 @@
 import { $, move, spatial } from './motion.js';
 import { createOnion } from './onion.js';
 import { events } from './stream.js';
+import { notifyErrorStub } from './notifications.js';
 import * as explorer from './explorer.js';
 import * as general from './general-comment.js';
 import * as pane from './pane.js';
@@ -21,21 +22,30 @@ const say = (text, busy) => {
 const setLoading = on => document.body.classList.toggle('loading', on);
 
 let timer = 0, stream = new AbortController(), chosen = null;
-const change = (choice, grace = GRACE) => {
+/** Loads another choice. `prepare` runs right before that, as a part of the loading. */
+const change = (choice, { grace = GRACE, prepare } = {}) => {
   chosen = choice;
   setLoading(true);
   say(`Loading ${choice.branch.name}`, true);
   clearTimeout(timer);
   stream.abort(); // whatever is still loading is not wanted any more
-  timer = setTimeout(() => load(choice), grace);
+  timer = setTimeout(() => load(choice, prepare), grace);
 };
-// Loads the same branch again, to pick up what was fetched since. Simple on purpose: it starts at ALL, like any load.
+// Gets the newest commits of the branch. The target branch stays as it is.
+const getLatest = async ({ branch }, signal) => {
+  const response = await fetch('/api/refresh', { method: 'POST', body: JSON.stringify({ branch: branch.ref }), signal });
+  if (!response.ok) throw new Error((await response.text()).trim());
+  // The branch still loads then, because you can have new commits of your own.
+  if ((await response.json()).cantBePulled) notifyErrorStub(`${branch.name} can't be pulled`);
+};
+// Loads the same branch again, with its newest commits. Simple on purpose: it starts at ALL, like any load.
 $('refresh').onclick = () => {
   move($('refresh').firstChild, [{ transform: 'none' }, { transform: 'rotate(1turn)' }], spatial);
-  change(chosen, 0);
+  change(chosen, { grace: 0, prepare: getLatest });
 };
 
-const load = async ({ branch, target }) => {
+const load = async (choice, prepare) => {
+  const { branch, target } = choice;
   const { signal } = stream = new AbortController();
   const onion = createOnion(), changed = [];
   let session = null;
@@ -43,6 +53,8 @@ const load = async ({ branch, target }) => {
   const query = new URLSearchParams({ target: target.ref, branch: branch.ref });
   const started = () => { setLoading(false); say(pane.isWaiting() ? `Loading ${branch.name}` : '', true); };
   try {
+    await prepare?.(choice, signal);
+    if (signal.aborted) return;
     for await (const event of events('/api/review?' + query, { signal })) {
       if (signal.aborted) return;
       if (event.type === 'error') throw new Error(event.message);

@@ -71,6 +71,10 @@ git('checkout', '-qb', 'feature/odd-name', 'master');
 execFileSync('git', ['-C', folder, 'update-index', '-z', '--index-info'], { input: Buffer.concat([Buffer.from(`100644 ${blob}\tcaf`), Buffer.from([0xe9]), Buffer.from('.txt\0')]) });
 git('commit', '-qm', 'Add a file name that is not UTF-8');
 
+// One old line that gets two edits, and both add a line break.
+git('checkout', '-qb', 'feature/line-order', 'master');
+commit('Write a step on one line', { 'step.txt': 'Then it appears that says "feature/one" can\'t be pulled\nthe end\n' });
+commit('Move its text to lines of its own', { 'step.txt': 'Then it appears\n"""\nfeature/one can\'t be pulled\n"""\nthe end\n' });
 
 git('checkout', '-q', 'master');
 git('branch', 'feature/empty');

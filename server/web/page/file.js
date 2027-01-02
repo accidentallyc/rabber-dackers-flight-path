@@ -166,7 +166,7 @@ export const drawFile = (scroller, { onion, content, now, played, alive, go }) =
       for (let i = 0; i < count; i++) {
         if (i) {
           const isNew = i >= Math.max(gone.length, 1), r = rowOf(isNew);
-          rows.at(-1).after(r);
+          file.append(r); // everything above it is drawn already, also the new lines of another edit on the same old line
           rows.push(r);
           if (isNew) opening.push(r); else if (i >= Math.max(come.length, 1)) closing.push(r);
         }

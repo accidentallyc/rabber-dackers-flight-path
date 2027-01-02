@@ -98,6 +98,8 @@ export default {
       return liveRows(document.querySelector('.file')).findIndex(row => row.text.textContent.startsWith('feature/one')) + 1;
     }), 3, 'line of feature/one');
     await shot(page, 'line-order');
+    await go(page, 4);
+    ok(await plays(page, 'join.txt', await textAt(page, 'join.txt', 4), 5000), `drawn as ${JSON.stringify(await text(page, 'join.txt'))}`);
   },
   'a line break in a file name does not stop the review': async ({ open, ok, shot }) => {
     const page = await open(FAST);

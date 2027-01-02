@@ -294,6 +294,14 @@ Feature: Review Pane's Onion Diff Feature
             Then "feature/one" is pulled from "origin"
             And the review pane loads the branch again, with "fff6" on the timeline
 
+        Scenario: Refreshing keeps me on the commit I was on
+            Given I am on commit "ccc3"
+            And "feature/one" has a new commit "fff6" on the remote "origin"
+            When I press the refresh icon
+            # ALL is only where a branch starts when I load it
+            Then I am still on commit "ccc3"
+            And "fff6" is on the timeline
+
         Scenario: Refreshing a local branch that can't be pulled cleanly
             # See notifications.feature
             Given I am reviewing the local branch "feature/one"

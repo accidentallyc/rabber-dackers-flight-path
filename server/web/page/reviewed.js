@@ -61,10 +61,10 @@ export const createReviewed = saved => {
 
   return {
     isFileReviewed, isCommitReviewed, isBranchReviewed,
-    /** `commit` is the one that changed the file. For a carried file that is not the one you are on. */
-    toggleFile: (commit, file) => {
-      const ref = { commit: commit.hash, file };
-      if (isFileReviewed(ref)) untick(commit, file); else tick(ref);
+    /** `commits` are the ones that changed the file: one of them, or on ALL every one. */
+    toggleFile: (commits, file) => {
+      const refs = commits.map(({ hash }) => ({ commit: hash, file }));
+      if (refs.every(isFileReviewed)) for (const commit of commits) untick(commit, file); else refs.forEach(tick);
     },
     toggleCommit: commit => {
       if (!isCommitReviewed(commit)) {

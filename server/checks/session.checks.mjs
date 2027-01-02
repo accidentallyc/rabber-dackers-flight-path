@@ -56,7 +56,7 @@ export default {
     const page = await open(FAST);
     await load(page, 'feature/one');
     await page.getByRole('button', { name: 'Replay docs/list.txt', exact: true }).waitFor(); // it has played
-    equal(await page.locator('.panel').first().locator('.bar button:visible').evaluateAll(all => all.map(b => b.ariaLabel)), ['Pin docs/list.txt', 'Hide docs/list.txt', 'Replay docs/list.txt'], 'tools');
+    equal(await page.locator('.panel').first().locator('.bar button:visible').evaluateAll(all => all.map(b => b.ariaLabel)), ['Pin docs/list.txt', 'Hide docs/list.txt', 'Mark docs/list.txt as reviewed', 'Replay docs/list.txt'], 'tools');
     await shot(page, 'hide-button');
     await press(page, 'Hide docs/notes.txt'); // between two others
     equal(await strip(page), 'docs/list.txt | goodbye.txt | hello.txt', 'panels of ALL');

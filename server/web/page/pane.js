@@ -87,7 +87,7 @@ const panelOf = name => {
   };
   hide.onclick = () => session.hide(name);
   check.onclick = () => {
-    session.reviewed.toggleFile(commitAt(onion.lastChange(name, current)), name);
+    session.reviewed.toggleFile(changesOf(name).map(commitAt), name);
     showReviewed();
     move(check.firstChild, [{ transform: 'scale(.5)' }, { transform: 'none' }], spatialFast);
   };
@@ -180,13 +180,16 @@ const commitAt = i => ({
 });
 // A file that an earlier commit changed, and this one didn't.
 const isCarried = (name, i) => !onion.changed(name, i) && onion.lastChange(name, i) > 0;
-// Stub: it is not decided what the checkmark does on ALL, or on a pinned file that only a later commit changes. For now
-// it is not there.
+// The numbers of the commits that the checkmark of a file is for. On ALL that is every commit that changed it. A pinned
+// file keeps the tick of the last commit that changed it, and has none when only a later commit does.
+const changesOf = name => {
+  if (current === onion.ALL) return onion.complete ? onion.history.flatMap((_, i) => i && onion.changed(name, i) ? [i] : []) : [];
+  return onion.changed(name, current) || (session.isPinned(name) && isCarried(name, current)) ? [onion.lastChange(name, current)] : [];
+};
 const showCheck = ({ name, check }) => {
-  check.hidden = current === onion.ALL || !(onion.changed(name, current) || (session.isPinned(name) && isCarried(name, current)));
-  if (check.hidden) return;
-  const commit = onion.history[onion.lastChange(name, current)].hash; // a pinned file keeps the tick of the commit that changed it
-  check.setAttribute('aria-pressed', session.reviewed.isFileReviewed({ commit, file: name }));
+  const changes = changesOf(name);
+  check.hidden = !changes.length;
+  check.setAttribute('aria-pressed', !check.hidden && changes.every(i => session.reviewed.isFileReviewed({ commit: onion.history[i].hash, file: name })));
 };
 const commits = () => onion.history.slice(1).map((_, i) => commitAt(i + 1));
 // Stub: it is not decided how a reviewed commit or branch looks. For now its circle gets a small checkmark.

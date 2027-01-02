@@ -36,6 +36,25 @@ export default {
     equal(await ticks(page), { 'goodbye.txt': 'on', 'hello.txt': 'off' }, 'commit 2 after unticking');
     equal(await reviewed(page), [], 'reviewed circles after unticking');
   },
+  'the checkmark on ALL ticks the file in every commit': async ({ open, equal, shot }) => {
+    const page = await open2(open);
+    await go(page, ALL);
+    const none = { 'docs/list.txt': 'off', 'docs/notes.txt': 'off', 'goodbye.txt': 'off', 'hello.txt': 'off' };
+    equal(await ticks(page), none, 'ALL');
+    await tick(page, 'hello.txt');
+    equal(await ticks(page), { ...none, 'hello.txt': 'on' }, 'ALL after ticking');
+    equal(await reviewed(page), [1, 5], 'reviewed circles: the commits that only change hello.txt');
+    await shot(page, 'tick-on-all');
+    await go(page, 2);
+    equal(await ticks(page), { 'goodbye.txt': 'off', 'hello.txt': 'on' }, 'commit 2');
+    await tick(page, 'hello.txt');
+    await go(page, ALL);
+    equal(await ticks(page), none, 'ALL, with one commit unticked');
+    await tick(page, 'hello.txt');
+    await tick(page, 'hello.txt');
+    equal(await ticks(page), none, 'ALL after unticking');
+    equal(await reviewed(page), [], 'reviewed circles after unticking');
+  },
   'the circle that I am on marks the commit, and brings back the ticks': async ({ open, equal, shot }) => {
     const page = await open2(open);
     equal(await reviewed(page), [], 'going to a commit marked it');
@@ -63,7 +82,6 @@ export default {
     await tick(page, 'hello.txt');
     await go(page, ALL);
     equal(await reviewed(page), [2], 'going to ALL marked it');
-    equal(Object.values(await ticks(page)), ['none', 'none', 'none', 'none'], 'checkmarks on ALL');
     await go(page, ALL);
     equal(await reviewed(page), [1, 2, 3, 4, 5, ALL], 'marked');
     await shot(page, 'all');

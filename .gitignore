@@ -4,3 +4,8 @@ onion-diff.local.js
 # The built server
 server/flight-path
 server/flight-path.exe
+
+# What npm run features installs and makes
+node_modules
+.features-gen
+test-results

@@ -44,3 +44,21 @@ Feature: Reviewed Items
             When the new commit "ccc3" comes in on "feature/one"
             # Nothing resets it. The files in "ccc3" are not reviewed yet, so not all commits are
             Then "feature/one" is not in reviewed state
+
+    Rule: The checkmark of a diff panel toggles one file as reviewed
+        # It is for the commit I am on
+
+        Scenario: The checkmark
+            When I am on commit "aaa1"
+            Then I see a checkmark beside the hide button on the diff panel for "hello.txt"
+
+        Scenario: Ticking a file
+            Given I am on commit "aaa1"
+            When I press the checkmark on the diff panel for "hello.txt"
+            Then "hello.txt" is in reviewed state for "aaa1"
+
+        Scenario: Unticking a file
+            Given I am on commit "aaa1"
+            And I ticked "hello.txt"
+            When I press the checkmark on the diff panel for "hello.txt"
+            Then "hello.txt" is not in reviewed state for "aaa1"

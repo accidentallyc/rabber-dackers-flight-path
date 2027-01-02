@@ -56,5 +56,7 @@ export const createOnion = () => {
     get ALL() { return ALL; },
     get complete() { return complete; },
     changed: (name, i) => changes[i].has(name),
+    /** Every file that commit i changed. Only right once it is complete. */
+    filesOf: i => [...changes[i].keys()],
   };
 };

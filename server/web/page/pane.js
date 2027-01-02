@@ -8,6 +8,7 @@ const REPLAY = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.
 const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 5.1v13.8a1 1 0 0 0 1.5.9l11-6.9a1 1 0 0 0 0-1.8l-11-6.9A1 1 0 0 0 8 5.1z"/></svg>';
 const PAUSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7.5 5h2A1.5 1.5 0 0 1 11 6.5v11A1.5 1.5 0 0 1 9.5 19h-2A1.5 1.5 0 0 1 6 17.5v-11A1.5 1.5 0 0 1 7.5 5zM14.5 5h2A1.5 1.5 0 0 1 18 6.5v11a1.5 1.5 0 0 1-1.5 1.5h-2a1.5 1.5 0 0 1-1.5-1.5v-11A1.5 1.5 0 0 1 14.5 5z"/></svg>';
 const HIDE = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12s3.3-6 9-6 9 6 9 6-3.3 6-9 6-9-6-9-6ZM14.5 12a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0ZM4 4l16 16" ${stroke.replace('2.6', '2')}/></svg>`;
+const CHECK = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" ${stroke}/></svg>`;
 const LEAST = 240; // the smallest width of a panel
 
 const strip = $('strip'), timeline = $('timeline');
@@ -58,15 +59,17 @@ const isWanted = name => !session.isHidden(name) && (onion.changed(name, current
 const byPlace = (a, b) => session.isPinned(b.name) - session.isPinned(a.name) || a.place - b.place;
 
 const panelOf = name => {
-  const node = el('section', 'panel'), bar = el('div', 'bar'), pin = el('button'), hide = el('button'), player = el('button');
+  const node = el('section', 'panel'), bar = el('div', 'bar'), pin = el('button'), hide = el('button'), check = el('button'), player = el('button');
   const title = el('h2'), note = el('small'), file = el('div', 'file');
-  const panel = { name, place: onion.names.indexOf(name), node, file, note, player, run: 0 }; // reset gives it the rest
-  pin.type = hide.type = player.type = 'button';
+  const panel = { name, place: onion.names.indexOf(name), node, file, note, check, player, run: 0 }; // reset gives it the rest
+  pin.type = hide.type = check.type = player.type = 'button';
   pin.innerHTML = PIN;
   hide.innerHTML = HIDE;
+  check.innerHTML = CHECK;
   pin.setAttribute('aria-label', 'Pin ' + name);
   pin.setAttribute('aria-pressed', session.isPinned(name));
   hide.setAttribute('aria-label', 'Hide ' + name);
+  check.setAttribute('aria-label', `Mark ${name} as reviewed`);
   showTool(panel, 'Play'); // it waits until its content is there
   pin.onclick = () => {
     session.togglePin(name);
@@ -74,12 +77,17 @@ const panelOf = name => {
     move(pin.firstChild, [{ transform: 'translateY(-6px) rotate(-14deg)' }, { transform: 'none' }], spatialFast);
   };
   hide.onclick = () => session.hide(name);
+  check.onclick = () => {
+    session.reviewed.toggleFile(commitAt(current).hash, name);
+    showReviewed();
+    move(check.firstChild, [{ transform: 'scale(.5)' }, { transform: 'none' }], spatialFast);
+  };
   player.onclick = () => tools[panel.tool].press(panel);
   file.tabIndex = 0;
   file.setAttribute('aria-label', 'Diff of ' + name);
   file.addEventListener('scroll', pump);
   title.append(name, note);
-  bar.append(pin, hide, player);
+  bar.append(pin, hide, check, player);
   node.append(bar, title, file);
   file.panel = panel;
   comments.attach(panel);
@@ -141,6 +149,7 @@ const reset = panel => {
   if (!panel.content?.covers(current)) panel.content = null;
   if (!panel.file.firstChild) panel.commit = current; // the commit of the text on screen, and so of the comments on it
   showNote(panel);
+  showCheck(panel);
   hideTip();
   loadSoon();
 };
@@ -152,6 +161,19 @@ const showNote = panel => {
   panel.note.replaceWith(note);
   panel.note = note;
 };
+
+// --- What has been reviewed ---
+const commitAt = i => ({ hash: onion.history[i].hash, files: onion.filesOf(i) });
+// Stub: it is not decided what the checkmark does on ALL, or on a pinned file that this commit didn't change. For now it
+// is not there. Nor is it decided how to untick one file of a commit that is marked as a whole, so then it is disabled.
+const showCheck = ({ name, check }) => {
+  check.hidden = current === onion.ALL || !onion.changed(name, current);
+  if (check.hidden) return;
+  const { hash } = onion.history[current];
+  check.setAttribute('aria-pressed', session.reviewed.isFileReviewed(hash, name));
+  check.disabled = session.reviewed.isMarked(hash);
+};
+const showReviewed = () => shown.forEach(showCheck);
 
 // --- The content of a panel is only loaded while the panel is on screen ---
 // Every line in the browser costs time, also in the panels that you are not looking at.

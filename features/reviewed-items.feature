@@ -62,3 +62,29 @@ Feature: Reviewed Items
             And I ticked "hello.txt"
             When I press the checkmark on the diff panel for "hello.txt"
             Then "hello.txt" is not in reviewed state for "aaa1"
+
+    Rule: The timeline circle of the commit I am on toggles the whole commit as reviewed
+        # The circle of another commit still goes to that commit
+
+        Background:
+            Given I am on commit "aaa1"
+
+        Scenario: Marking the whole commit
+            When I press the timeline circle for "aaa1"
+            Then all files in "aaa1" are in reviewed state
+            And "aaa1" is in reviewed state
+
+        Scenario: Unmarking the whole commit brings back the files I ticked before
+            Given I ticked only "hello.txt"
+            And I marked the whole commit "aaa1" as reviewed
+            When I press the timeline circle for "aaa1"
+            Then "hello.txt" is in reviewed state for "aaa1"
+            And "goodbye.txt" is not in reviewed state for "aaa1"
+            And "aaa1" is not in reviewed state
+
+        Scenario: Unmarking a commit after I ticked all of its files one by one
+            # The exception. Bringing back the ticks would leave the commit reviewed, so it starts from zero instead
+            Given I ticked "hello.txt" and "goodbye.txt"
+            When I press the timeline circle for "aaa1"
+            Then no file in "aaa1" is in reviewed state
+            And "aaa1" is not in reviewed state

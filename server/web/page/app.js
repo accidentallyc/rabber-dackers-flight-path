@@ -48,20 +48,20 @@ const load = async (choice, prepare) => {
   const { branch, target } = choice;
   const { signal } = stream = new AbortController();
   const onion = createOnion(), changed = [];
-  let session = null;
   window.onionDiff = onion; // for the checks
   const query = new URLSearchParams({ target: target.ref, branch: branch.ref });
   const started = () => { setLoading(false); say(pane.isWaiting() ? `Loading ${branch.name}` : '', true); };
   try {
     await prepare?.(choice, signal);
     if (signal.aborted) return;
+    // The session swaps together with what is on screen. Until then you are still reviewing the branch before it.
+    const session = await sessionOf(branch.ref);
+    if (signal.aborted) return;
     for await (const event of events('/api/review?' + query, { signal })) {
       if (signal.aborted) return;
       if (event.type === 'error') throw new Error(event.message);
       onion.add(event);
       if (event.type === 'commits') {
-        // The session swaps together with what is on screen. Until then you are still reviewing the branch before it.
-        session = sessionOf(branch.ref);
         const review = { branch: branch.ref, target: target.ref, session };
         pane.open(onion, review);
         general.open(review);

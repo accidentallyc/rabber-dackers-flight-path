@@ -51,7 +51,7 @@ func localOnly(next http.Handler) http.Handler {
 }
 
 func branches(w http.ResponseWriter, r *http.Request, repo git.Repo) {
-	list, err := repo.BranchesStub(r.Context())
+	list, err := repo.Branches(r.Context())
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -111,7 +111,7 @@ func lines(w http.ResponseWriter) func(event any) error {
 
 // find makes sure that only a branch from the list ever reaches a git command. It is nil for any other.
 func find(ctx context.Context, repo git.Repo, ref string) *git.Branch {
-	list, _ := repo.BranchesStub(ctx)
+	list, _ := repo.Branches(ctx)
 	for _, b := range list {
 		if b.Ref == ref {
 			return &b

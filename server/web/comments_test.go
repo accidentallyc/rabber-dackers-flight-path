@@ -14,9 +14,13 @@ import (
 )
 
 // fakeAPI has one PR, and counts what would be posted.
-type fakeAPI struct{ posted int }
+type fakeAPI struct {
+	posted int
+	asked  []string // the paths
+}
 
 func (f *fakeAPI) Call(_ context.Context, method, path string, body, answer any) error {
+	f.asked = append(f.asked, path)
 	if method == "POST" {
 		f.posted++
 		return nil
@@ -91,5 +95,21 @@ func TestOneBadStagedCommentDoesNotStopTheRest(t *testing.T) {
 `
 	if w.Body.String() != want {
 		t.Errorf("got\n%s\nwant\n%s", w.Body, want)
+	}
+}
+
+func TestARemoteBranchFindsItsPRWithoutTheNameOfTheRemote(t *testing.T) {
+	repo, head := testRepo(t)
+	if out, err := exec.Command("git", "-C", repo.Folder, "update-ref", "refs/remotes/origin/feature/one", head).CombinedOutput(); err != nil {
+		t.Fatal(string(out))
+	}
+	api := &fakeAPI{}
+	body := `{"branch":"refs/remotes/origin/feature/one","target":"refs/heads/master","onPR":true,"text":"Nice work"}`
+	r := httptest.NewRequest("POST", "http://localhost:4400/api/comment", strings.NewReader(body))
+	r.Header.Set("Origin", "http://localhost:4400")
+	w := httptest.NewRecorder()
+	Handler(repo, github.Client{API: api}).ServeHTTP(w, r)
+	if w.Code != http.StatusNoContent || !strings.HasSuffix(api.asked[0], "&head={owner}:feature%2Fone") {
+		t.Errorf("gave %d, and asked for %v", w.Code, api.asked)
 	}
 }

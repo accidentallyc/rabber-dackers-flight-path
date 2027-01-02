@@ -16,17 +16,21 @@ func TestBranchList(t *testing.T) {
 		{"branch", "mine/only"},
 		{"update-ref", "refs/remotes/origin/master", "HEAD"},
 		{"update-ref", "refs/remotes/origin/feature/one", "HEAD"},
+		{"remote", "add", "my/fork", "nowhere"},
+		{"update-ref", "refs/remotes/my/fork/feature/one", "HEAD"},
 		{"symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/master"},
 	} {
 		if out, err := exec.Command("git", append([]string{"-C", dir}, args...)...).CombinedOutput(); err != nil {
 			t.Fatalf("%v: %s", args, out)
 		}
 	}
-	got, err := Repo{dir}.BranchesStub(context.Background())
+	got, err := Repo{dir}.Branches(context.Background())
 	want := []Branch{
-		{"feature/one", "refs/remotes/origin/feature/one"},
-		{"master", "refs/heads/master"},
-		{"mine/only", "refs/heads/mine/only"},
+		{"master", "refs/heads/master", "", "master"},
+		{"mine/only", "refs/heads/mine/only", "", "mine/only"},
+		{"my/fork/feature/one", "refs/remotes/my/fork/feature/one", "my/fork", "feature/one"},
+		{"origin/feature/one", "refs/remotes/origin/feature/one", "origin", "feature/one"},
+		{"origin/master", "refs/remotes/origin/master", "origin", "master"},
 	}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v, %v", got, err)

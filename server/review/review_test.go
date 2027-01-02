@@ -279,10 +279,12 @@ func TestThisRepository(t *testing.T) {
 	if err != nil {
 		t.Skip("not in a git repository")
 	}
-	list, _ := r.BranchesStub(context.Background())
+	list, _ := r.Branches(context.Background())
 	refs := map[string]string{}
 	for _, b := range list {
-		refs[b.Name] = b.Ref
+		if refs[b.NameOnRemote] == "" { // your own copy comes first
+			refs[b.NameOnRemote] = b.Ref
+		}
 	}
 	if refs["master"] == "" || refs["feature/prototype"] == "" {
 		t.Skip("the branches are not here")

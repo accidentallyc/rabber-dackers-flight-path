@@ -1,5 +1,15 @@
 // What the checks of the page share.
-export const choose = (page, name, side = 'branch') => page.selectOption('#' + side, { label: name });
+// A review session is saved, so without this one check would find what another one did. Only a page with `keepsSessions`
+// uses the real ones.
+const forgetSessions = async page => {
+  if (page.keepsSessions) return;
+  page.keepsSessions = true; // once is enough
+  await page.route('**/api/session*', route => route.fulfill(route.request().method() === 'GET' ? { json: [] } : { status: 204 }));
+};
+export const choose = async (page, name, side = 'branch') => {
+  await forgetSessions(page);
+  await page.selectOption('#' + side, { label: name });
+};
 export const load = async (page, name) => {
   await page.waitForFunction(() => document.querySelectorAll('#branch option').length > 1);
   await choose(page, name);

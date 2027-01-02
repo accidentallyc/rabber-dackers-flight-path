@@ -10,7 +10,7 @@ export default {
     equal(await page.locator('.panel').count(), 0, 'panels');
     ok(!await page.locator('#timeline').isVisible(), 'the timeline is visible');
     equal(await page.locator('#target').evaluate(s => s.selectedOptions[0].text), 'master', 'target');
-    equal(await page.locator('#branch option:not([hidden])').allTextContents(), ['feature/empty', 'feature/hide', 'feature/line-break', 'feature/odd-name', 'feature/one', 'feature/two', 'master'], 'branches');
+    equal(await page.locator('#branch option:not([hidden])').allTextContents(), ['feature/empty', 'feature/hide', 'feature/line-break', 'feature/line-order', 'feature/odd-name', 'feature/one', 'feature/two', 'master'], 'branches');
   },
   'a branch loads after 2 seconds, at ALL': async ({ open, ok, equal, shot }) => {
     const page = await open();
@@ -86,6 +86,21 @@ export default {
     await page.waitForFunction(() => document.querySelector('.panel h2').textContent.includes('A change of this file is missing'), null, { timeout: 5000 }).catch(() => ok(false, 'it says nothing'));
     await shot(page, 'missing-change');
   },
+  'new lines of two edits on one old line are drawn in the right order': async ({ open, ok, equal, shot }) => {
+    const page = await open(FAST);
+    await load(page, 'feature/line-order');
+    await go(page, 2);
+    const want = await textAt(page, 'step.txt', 2);
+    ok(await plays(page, 'step.txt', want, 5000), `drawn as ${JSON.stringify(await text(page, 'step.txt'))}`);
+    // A comment gets the number of its line from the same rows.
+    equal(await page.evaluate(async () => {
+      const { liveRows } = await import('/file.js');
+      return liveRows(document.querySelector('.file')).findIndex(row => row.text.textContent.startsWith('feature/one')) + 1;
+    }), 3, 'line of feature/one');
+    await shot(page, 'line-order');
+    await go(page, 4);
+    ok(await plays(page, 'join.txt', await textAt(page, 'join.txt', 4), 5000), `drawn as ${JSON.stringify(await text(page, 'join.txt'))}`);
+  },
   'a line break in a file name does not stop the review': async ({ open, ok, shot }) => {
     const page = await open(FAST);
     await load(page, 'feature/line-break');
@@ -140,10 +155,11 @@ export default {
     await load(page, 'feature/one');
     await shot(page, 'refresh');
     await page.evaluate(() => { window.before = onionDiff; });
-    const pressed = Date.now();
+    const asked = page.waitForRequest('**/api/refresh'), pressed = Date.now();
     await page.click('#refresh');
-    await page.waitForFunction(() => onionDiff !== before && onionDiff.complete);
+    await asked;
     ok(Date.now() - pressed < 1500, 'it waited');
+    await page.waitForFunction(() => onionDiff !== before && onionDiff.complete);
     equal(await page.locator('#branch').evaluate(s => s.selectedOptions[0].text), 'feature/one', 'branch');
     equal(await page.locator('#timeline button').count(), 7, '5 commits, ALL and refresh');
     equal(await selected(page), 'ALL', 'selected');

@@ -76,7 +76,12 @@ const openBox = (panel, lines) => {
     flight: review.session.flight,
     room: () => panel.file.clientHeight,
     onCancel: close,
-    onStage: text => { review.session.flight.stage(commentOn(at, lines, text)); close(); },
+    onStage: text => {
+      review.session.flight.stage(commentOn(at, lines, text));
+      if (!lines) return close();
+      comment.done = true;
+      comment.box.finish('staged in review'); // it isn't decided what happens to this badge once the flight-review is sent
+    },
     onSubmit: async text => {
       await submit(commentOn(at, lines, text));
       comment.done = true;

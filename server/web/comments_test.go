@@ -11,12 +11,17 @@ import (
 
 	"flightpath/git"
 	"flightpath/github"
+	"flightpath/session"
 )
 
 // fakeAPI has one PR, and counts what would be posted.
-type fakeAPI struct{ posted int }
+type fakeAPI struct {
+	posted int
+	asked  []string // the paths
+}
 
 func (f *fakeAPI) Call(_ context.Context, method, path string, body, answer any) error {
+	f.asked = append(f.asked, path)
 	if method == "POST" {
 		f.posted++
 		return nil
@@ -71,7 +76,7 @@ func TestOnlyThePageCanComment(t *testing.T) {
 			r.Header.Set("Origin", c.origin)
 		}
 		w := httptest.NewRecorder()
-		Handler(repo, github.Client{API: api}).ServeHTTP(w, r)
+		Handler(repo, github.Client{API: api}, session.Store{Folder: t.TempDir()}).ServeHTTP(w, r)
 		if w.Code != c.status || api.posted != c.posted {
 			t.Errorf("%s from %q with %s gave %d and posted %d, want %d and %d: %s", c.path, c.origin, c.body, w.Code, api.posted, c.status, c.posted, w.Body)
 		}
@@ -84,12 +89,62 @@ func TestOneBadStagedCommentDoesNotStopTheRest(t *testing.T) {
 	r := httptest.NewRequest("POST", "http://localhost:4400/api/flight-review", strings.NewReader("["+strings.Replace(good, "heads/master", "heads/gone", 1)+","+good+"]"))
 	r.Header.Set("Origin", "http://localhost:4400")
 	w := httptest.NewRecorder()
-	Handler(repo, github.Client{API: &fakeAPI{}}).ServeHTTP(w, r)
+	Handler(repo, github.Client{API: &fakeAPI{}}, session.Store{Folder: t.TempDir()}).ServeHTTP(w, r)
 	want := `{"type":"refused","index":0,"message":"no such branch"}
 {"type":"sent","index":1}
 {"type":"done"}
 `
 	if w.Body.String() != want {
 		t.Errorf("got\n%s\nwant\n%s", w.Body, want)
+	}
+}
+
+func TestARemoteBranchFindsItsPRWithoutTheNameOfTheRemote(t *testing.T) {
+	repo, head := testRepo(t)
+	if out, err := exec.Command("git", "-C", repo.Folder, "update-ref", "refs/remotes/origin/feature/one", head).CombinedOutput(); err != nil {
+		t.Fatal(string(out))
+	}
+	api := &fakeAPI{}
+	body := `{"branch":"refs/remotes/origin/feature/one","target":"refs/heads/master","onPR":true,"text":"Nice work"}`
+	r := httptest.NewRequest("POST", "http://localhost:4400/api/comment", strings.NewReader(body))
+	r.Header.Set("Origin", "http://localhost:4400")
+	w := httptest.NewRecorder()
+	Handler(repo, github.Client{API: api}, session.Store{Folder: t.TempDir()}).ServeHTTP(w, r)
+	if w.Code != http.StatusNoContent || !strings.HasSuffix(api.asked[0], "&head={owner}:feature%2Fone") {
+		t.Errorf("gave %d, and asked for %v", w.Code, api.asked)
+	}
+}
+
+// forkedAPI is a repository of papa, with a PR for feature/one.
+type forkedAPI struct{ fakeAPI }
+
+func (f *forkedAPI) Call(ctx context.Context, method, path string, body, answer any) error {
+	if method == "GET" {
+		return json.Unmarshal([]byte(`[{"number":7,"head":{"user":{"login":"Papa"}}}]`), answer)
+	}
+	return f.fakeAPI.Call(ctx, method, path, body, answer)
+}
+
+func TestACommentOnAForkDoesNotGoToAnotherPR(t *testing.T) {
+	repo, head := testRepo(t)
+	for _, args := range [][]string{
+		{"remote", "add", "origin", "git@github.com:papa/repo.git"},
+		{"remote", "add", "fork", "https://github.com/someone/repo"},
+		{"update-ref", "refs/remotes/origin/feature/one", head},
+		{"update-ref", "refs/remotes/fork/feature/one", head},
+	} {
+		if out, err := exec.Command("git", append([]string{"-C", repo.Folder}, args...)...).CombinedOutput(); err != nil {
+			t.Fatal(string(out))
+		}
+	}
+	for remote, want := range map[string]int{"origin": 1, "fork": 0} {
+		api := &forkedAPI{}
+		r := httptest.NewRequest("POST", "http://localhost:4400/api/comment", strings.NewReader(`{"branch":"refs/remotes/`+remote+`/feature/one","target":"refs/heads/master","onPR":true,"text":"Nice work"}`))
+		r.Header.Set("Origin", "http://localhost:4400")
+		w := httptest.NewRecorder()
+		Handler(repo, github.Client{API: api}, session.Store{Folder: t.TempDir()}).ServeHTTP(w, r)
+		if api.posted != want {
+			t.Errorf("%s posted %d, want %d: %s", remote, api.posted, want, w.Body)
+		}
 	}
 }

@@ -8,10 +8,11 @@ import (
 
 	"flightpath/git"
 	"flightpath/github"
+	"flightpath/session"
 )
 
 func TestOnlyThisComputerAndKnownBranches(t *testing.T) {
-	handler := Handler(git.Repo{Folder: t.TempDir()}, github.Client{})
+	handler := Handler(git.Repo{Folder: t.TempDir()}, github.Client{}, session.Store{Folder: t.TempDir()})
 	for url, want := range map[string]int{
 		"http://localhost:4400/":                                      http.StatusOK,
 		"http://127.0.0.1:4400/":                                      http.StatusOK,
@@ -45,7 +46,7 @@ func TestContentOnlyTakesHashesAndAFile(t *testing.T) {
 		{"of=all", "of=", http.StatusBadRequest},
 	} {
 		w := httptest.NewRecorder()
-		Handler(repo, github.Client{}).ServeHTTP(w, httptest.NewRequest("GET", strings.Replace(good, c.old, c.new, 1), nil))
+		Handler(repo, github.Client{}, session.Store{Folder: t.TempDir()}).ServeHTTP(w, httptest.NewRequest("GET", strings.Replace(good, c.old, c.new, 1), nil))
 		if w.Code != c.want || (c.want == http.StatusOK) != strings.HasSuffix(w.Body.String(), "{\"type\":\"done\"}\n") {
 			t.Errorf("%q instead of %q gave %d, want %d: %s", c.new, c.old, w.Code, c.want, w.Body)
 		}

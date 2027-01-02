@@ -299,7 +299,4 @@ Feature: Review Pane's Onion Diff Feature
             Given I am reviewing the local branch "feature/one"
             And "feature/one" can't be pulled cleanly from "origin"
             When I press the refresh icon
-            Then an error notification appears
-            """
-            feature/one can't be pulled
-            """
+            Then an error notification surfaces the error of the git pull

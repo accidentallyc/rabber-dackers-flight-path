@@ -197,10 +197,12 @@ const showReviewed = () => {
 // Marks everything on the timeline circle that you are on, or unmarks it.
 const toggleReviewed = () => {
   if (!onion.complete || isWaiting()) return; // which files and commits there are is only known then
-  if (current === onion.ALL) session.reviewed.toggleBranch(commits());
+  const { reviewed } = session, all = commits();
+  if (current === onion.ALL) reviewed.toggleBranch(all);
   // Stub: it is not decided how to unmark one commit while ALL is marked. For now only ALL does that.
-  else if (session.reviewed.isMarkedByAll(commitAt(current).hash)) return;
-  else session.reviewed.toggleCommit(commitAt(current));
+  // Once a new commit has come in, ALL is not reviewed any more, and then the circle works again.
+  else if (reviewed.isBranchReviewed(all) && reviewed.isMarkedByAll(commitAt(current).hash)) return;
+  else reviewed.toggleCommit(commitAt(current));
   showReviewed();
   bounce(dots[current - 1]);
 };

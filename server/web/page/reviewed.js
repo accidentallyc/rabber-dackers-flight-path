@@ -15,11 +15,15 @@ export const createReviewed = saved => {
   const itemsOf = kind => saved.items.filter(item => item.kind === kind);
   const ticks = new Set(itemsOf('reviewed-file').map(item => tickOf(item.commit, item.file)));
   const marks = new Set(itemsOf('reviewed-commit').map(item => markOf(item.commit)));
-  let all = new Set(itemsOf(ALL).flatMap(item => item.commits));
+  const all = new Set(itemsOf(ALL).flatMap(item => item.commits));
 
   const put = (ids, id, item) => { ids.add(id); saved.put(id, item); };
   const remove = (ids, id) => { if (ids.delete(id)) saved.remove(id); };
   const clearTicks = ({ hash, files }) => { for (const file of files) remove(ticks, tickOf(hash, file)); };
+
+  const mark = hash => put(marks, markOf(hash), { kind: 'reviewed-commit', commit: hash });
+  // One item, because a branch can have many commits.
+  const saveAll = () => { if (all.size) saved.put(ALL, { kind: ALL, commits: [...all] }); else saved.remove(ALL); };
 
   const isMarkedByAll = hash => all.has(hash);
   /** True when the whole commit was marked, by its own circle or by ALL. */
@@ -37,20 +41,27 @@ export const createReviewed = saved => {
       if (ticks.has(id)) remove(ticks, id); else put(ticks, id, { kind: 'reviewed-file', commit: hash, file });
     },
     toggleCommit: commit => {
-      const id = markOf(commit.hash);
-      if (!isCommitReviewed(commit)) return put(marks, id, { kind: 'reviewed-commit', commit: commit.hash });
-      remove(marks, id);
+      if (!isCommitReviewed(commit)) return mark(commit.hash);
+      remove(marks, markOf(commit.hash));
+      if (all.delete(commit.hash)) saveAll();
       // All of its files were ticked one by one. Bringing those back would leave it reviewed, so it starts from zero.
       if (isCommitReviewed(commit)) clearTicks(commit);
     },
-    /** The same as for a commit, one level up. */
+    /**
+     * The same as for a commit, one level up. `commits` are the ones on the timeline. Another target branch can show
+     * others, and those stay as they are.
+     */
     toggleBranch: commits => {
+      if (!commits.length) return;
       if (!isBranchReviewed(commits)) {
-        all = new Set(commits.map(commit => commit.hash));
-        return saved.put(ALL, { kind: ALL, commits: [...all] }); // one item, because a branch can have many commits
+        // ALL can be marked from before the newest commits came in. Those are marked by themselves from now on, so that
+        // unmarking ALL brings them back.
+        for (const { hash } of commits) if (all.has(hash) && !marks.has(markOf(hash))) mark(hash);
+        for (const { hash } of commits) all.add(hash);
+        return saveAll();
       }
-      all = new Set();
-      saved.remove(ALL);
+      for (const { hash } of commits) all.delete(hash);
+      saveAll();
       if (isBranchReviewed(commits)) for (const commit of commits) { remove(marks, markOf(commit.hash)); clearTicks(commit); }
     },
   };

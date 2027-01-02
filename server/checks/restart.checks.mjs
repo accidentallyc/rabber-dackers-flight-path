@@ -82,7 +82,9 @@ export default {
     await circles(page, 1); // not the new commit, and so not ALL
     await go(page, 3); // marks ALL again
     await go(page, 3); // unmarks it
+    await circles(page, 1); // what was reviewed before the new commit came in
     await go(page, 1);
+    await go(page, 1); // unmarks the commit
     equal(await ticked(page), ['false', 'true'], 'ticks of goodbye.txt and hello.txt');
     await page.goto('about:blank');
   }),

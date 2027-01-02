@@ -86,6 +86,21 @@ export default {
     await go(page, ALL);
     equal(await reviewed(page), [], 'unmarked');
   },
+  'ALL only changes the commits on the timeline': async ({ open, equal }) => {
+    const page = await open2(open);
+    const swap = async (side, name) => {
+      await page.evaluate(() => { window.before = onionDiff; });
+      await choose(page, name, side);
+      await page.waitForFunction(() => onionDiff !== before && onionDiff.complete && !document.body.classList.contains('loading'));
+    };
+    await go(page, ALL);
+    await go(page, ALL);
+    await swap('target', 'feature/one'); // no commits to show, only ALL
+    await go(page, 1);
+    await swap('target', 'master');
+    await page.waitForFunction(() => document.querySelectorAll('#timeline .reviewed').length, null, { timeout: 3000 }).catch(() => {});
+    equal(await reviewed(page), [1, 2, 3, 4, 5, ALL], 'reviewed circles');
+  },
   'a pinned file that the commit did not change has no checkmark, and a marker still goes to its commit': async ({ open, equal }) => {
     const page = await open2(open);
     await press(page, 'Pin goodbye.txt');

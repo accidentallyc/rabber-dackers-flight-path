@@ -4,11 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log"
 	"net/http"
 	"strings"
+	"sync"
 
 	"flightpath/git"
 	"flightpath/github"
+	"flightpath/session"
 )
 
 // sameOrigin refuses every POST that another website sends. Otherwise any website that is open in your browser could
@@ -27,6 +30,7 @@ func sameOrigin(next http.Handler) http.Handler {
 
 // written is a comment as the page sends it.
 type written struct {
+	ID        string `json:"id"`     // of a staged comment, in its review session
 	Branch    string `json:"branch"` // refs, like the review that it was written in
 	Target    string `json:"target"`
 	Commit    string `json:"commit"` // the full hash from the review. For ALL, that of the newest commit
@@ -99,18 +103,42 @@ type (
 	}
 )
 
-// flush sends the whole flight-review, and streams what happened to each comment.
-func flush(w http.ResponseWriter, r *http.Request, repo git.Repo, hub github.Client) {
+// flusher sends flight-reviews.
+type flusher struct {
+	repo     git.Repo
+	hub      github.Client
+	sessions session.Store
+	busy     sync.Mutex // one at a time, so two pages can't send the same comment together
+	sent     map[string]bool
+}
+
+// forget takes a comment that is on GitHub out of its review session. The server does that and not the page, because
+// the page can be closed by now. Otherwise the comment would come back after a restart, and be sent twice.
+func (f *flusher) forget(c written) {
+	if c.ID == "" {
+		return
+	}
+	f.sent[c.ID] = true
+	if err := f.sessions.Remove(c.Branch, c.ID); err != nil {
+		log.Printf("a comment on %q was sent, but it is still saved as staged: %v", c.File, err)
+	}
+}
+
+// ServeHTTP sends a whole flight-review, and streams what happened to each comment.
+func (f *flusher) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	var all []written
 	if err := json.NewDecoder(r.Body).Decode(&all); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
+	f.busy.Lock()
+	defer f.busy.Unlock()
 	send := lines(w)
 	report := func(index int, problem error) {
 		if problem != nil {
 			send(refused{"refused", index, problem.Error()})
 		} else {
+			f.forget(all[index])
 			send(sent{"sent", index})
 		}
 	}
@@ -118,13 +146,17 @@ func flush(w http.ResponseWriter, r *http.Request, repo git.Repo, hub github.Cli
 	var ready []github.Comment
 	var places []int // where each of them is in all
 	for i, c := range all {
-		comment, err := check(r.Context(), repo, c)
+		if f.sent[c.ID] { // from another page that has the same branch open
+			report(i, nil)
+			continue
+		}
+		comment, err := check(r.Context(), f.repo, c)
 		if err != nil {
 			report(i, err)
 			continue
 		}
 		ready, places = append(ready, comment), append(places, i)
 	}
-	hub.Flush(context.WithoutCancel(r.Context()), ready, func(index int, problem error) { report(places[index], problem) })
+	f.hub.Flush(context.WithoutCancel(r.Context()), ready, func(index int, problem error) { report(places[index], problem) })
 	send(flushed{"done"})
 }

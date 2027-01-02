@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"flightpath/github"
+	"flightpath/session"
 )
 
 func TestOnlyThePageCanRefresh(t *testing.T) {
@@ -31,7 +32,7 @@ func TestOnlyThePageCanRefresh(t *testing.T) {
 			r.Header.Set("Origin", c.origin)
 		}
 		w := httptest.NewRecorder()
-		Handler(repo, github.Client{}).ServeHTTP(w, r)
+		Handler(repo, github.Client{}, session.Store{Folder: t.TempDir()}).ServeHTTP(w, r)
 		if w.Code != c.status {
 			t.Errorf("%s %s from %q gave %d, want %d: %s", c.method, c.branch, c.origin, w.Code, c.status, w.Body)
 		}

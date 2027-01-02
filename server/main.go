@@ -16,6 +16,7 @@ import (
 	"flightpath/git"
 	"flightpath/github"
 	"flightpath/patch"
+	"flightpath/session"
 	"flightpath/web"
 )
 
@@ -44,6 +45,10 @@ func serve(folder string, port int) error {
 	if err != nil {
 		return err
 	}
+	sessions, err := session.For(repo.Folder)
+	if err != nil {
+		return err
+	}
 	patch.RemoveLeftovers()
 	// Only this computer can reach it, because it shows private code.
 	listener, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
@@ -52,6 +57,6 @@ func serve(folder string, port int) error {
 	}
 	openPort := listener.Addr().(*net.TCPAddr).Port
 	fmt.Printf("Reviewing %s\nOpen http://localhost:%d\nPress Ctrl+C to stop\n", repo.Folder, openPort)
-	server := http.Server{Handler: web.Handler(repo, github.Client{API: github.Gh{Folder: repo.Folder}}), ReadHeaderTimeout: 10 * time.Second}
+	server := http.Server{Handler: web.Handler(repo, github.Client{API: github.Gh{Folder: repo.Folder}}, sessions), ReadHeaderTimeout: 10 * time.Second}
 	return server.Serve(listener)
 }

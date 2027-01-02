@@ -11,6 +11,7 @@ import (
 
 	"flightpath/git"
 	"flightpath/github"
+	"flightpath/session"
 )
 
 // fakeAPI has one PR, and counts what would be posted.
@@ -75,7 +76,7 @@ func TestOnlyThePageCanComment(t *testing.T) {
 			r.Header.Set("Origin", c.origin)
 		}
 		w := httptest.NewRecorder()
-		Handler(repo, github.Client{API: api}).ServeHTTP(w, r)
+		Handler(repo, github.Client{API: api}, session.Store{Folder: t.TempDir()}).ServeHTTP(w, r)
 		if w.Code != c.status || api.posted != c.posted {
 			t.Errorf("%s from %q with %s gave %d and posted %d, want %d and %d: %s", c.path, c.origin, c.body, w.Code, api.posted, c.status, c.posted, w.Body)
 		}
@@ -88,7 +89,7 @@ func TestOneBadStagedCommentDoesNotStopTheRest(t *testing.T) {
 	r := httptest.NewRequest("POST", "http://localhost:4400/api/flight-review", strings.NewReader("["+strings.Replace(good, "heads/master", "heads/gone", 1)+","+good+"]"))
 	r.Header.Set("Origin", "http://localhost:4400")
 	w := httptest.NewRecorder()
-	Handler(repo, github.Client{API: &fakeAPI{}}).ServeHTTP(w, r)
+	Handler(repo, github.Client{API: &fakeAPI{}}, session.Store{Folder: t.TempDir()}).ServeHTTP(w, r)
 	want := `{"type":"refused","index":0,"message":"no such branch"}
 {"type":"sent","index":1}
 {"type":"done"}
@@ -108,7 +109,7 @@ func TestARemoteBranchFindsItsPRWithoutTheNameOfTheRemote(t *testing.T) {
 	r := httptest.NewRequest("POST", "http://localhost:4400/api/comment", strings.NewReader(body))
 	r.Header.Set("Origin", "http://localhost:4400")
 	w := httptest.NewRecorder()
-	Handler(repo, github.Client{API: api}).ServeHTTP(w, r)
+	Handler(repo, github.Client{API: api}, session.Store{Folder: t.TempDir()}).ServeHTTP(w, r)
 	if w.Code != http.StatusNoContent || !strings.HasSuffix(api.asked[0], "&head={owner}:feature%2Fone") {
 		t.Errorf("gave %d, and asked for %v", w.Code, api.asked)
 	}

@@ -13,13 +13,14 @@ import (
 	"flightpath/git"
 	"flightpath/github"
 	"flightpath/review"
+	"flightpath/session"
 )
 
 //go:embed page
 var files embed.FS
 
 // Handler answers everything the page asks for.
-func Handler(repo git.Repo, hub github.Client) http.Handler {
+func Handler(repo git.Repo, hub github.Client, sessions session.Store) http.Handler {
 	page, err := fs.Sub(files, "page")
 	if err != nil {
 		panic(err) // the page is part of the program, so this can't happen
@@ -31,7 +32,9 @@ func Handler(repo git.Repo, hub github.Client) http.Handler {
 	mux.HandleFunc("GET /api/content", func(w http.ResponseWriter, r *http.Request) { content(w, r, repo) })
 	mux.Handle("POST /api/refresh", &refresher{repo: repo})
 	mux.HandleFunc("POST /api/comment", func(w http.ResponseWriter, r *http.Request) { comment(w, r, repo, hub) })
-	mux.HandleFunc("POST /api/flight-review", func(w http.ResponseWriter, r *http.Request) { flush(w, r, repo, hub) })
+	mux.Handle("POST /api/flight-review", &flusher{repo: repo, hub: hub, sessions: sessions, sent: map[string]bool{}})
+	mux.HandleFunc("GET /api/session", func(w http.ResponseWriter, r *http.Request) { showSession(w, r, sessions) })
+	mux.HandleFunc("POST /api/session", func(w http.ResponseWriter, r *http.Request) { saveSession(w, r, sessions) })
 	return localOnly(sameOrigin(mux))
 }
 

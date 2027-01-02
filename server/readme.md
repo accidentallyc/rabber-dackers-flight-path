@@ -1,6 +1,6 @@
 # Flight Path server
 
-Runs on your computer, reads a git repository there, and serves the review pane. It never fetches, commits or changes anything in your repository. It only sends something to GitHub when you submit a comment or send your staged review.
+Runs on your computer, reads a git repository there, and serves the review pane. It only changes something in your repository when you press the refresh button, and then only the branch that you are reviewing. It only sends something to GitHub when you submit a comment or send your staged review.
 
 To compare very large changes, it writes the changed words to a `flight-path-…` folder in your system's temp folder, and deletes it afterwards. If you stop the server in the middle of that, the next start deletes it.
 
@@ -33,7 +33,7 @@ Windows: the same, but the last line is `go build -o flight-path.exe .`
 
 ## 3. Review a branch
 
-1. Get the newest branches of the repository that you want to review:
+1. Get all the branches of the repository that you want to review. Flight Path only gets new commits for a branch that is here already:
 
    ```
    git -C <repo folder> fetch
@@ -46,22 +46,32 @@ Windows: the same, but the last line is `go build -o flight-path.exe .`
    | `./flight-path` | `.\flight-path.exe` |
    | `./flight-path <repo folder>` | `.\flight-path.exe <repo folder>` |
 
-3. Open the address that it prints, such as `http://localhost:53817`, and choose a branch. It loads after 2 seconds.
+3. Open the address that it prints, such as `http://localhost:53817`, and choose a branch. It loads after 2 seconds. Your own branches are above the divider, and the ones from a remote, like `origin/feature/one`, are below it.
 
    The port is a random open one, so you can review several repositories at once: start one server for each, in its own terminal. For the same address every time, choose the port with `./flight-path -port 4500 <repo folder>`.
 
 4. To comment, press the message icon of a file, or the one beside a line number. For a comment on the whole PR, press the one beside the timeline. The branch needs an open PR on GitHub.
 
-Staged comments only live in the open page. They are gone when you reload or close it before sending.
+5. To get new commits, press the refresh button beside ALL:
 
-Keep it running while you review, because the page only loads the content of a file while its panel is on screen. Press Ctrl+C in the terminal to stop it. After you fetch again, press the refresh button beside ALL.
+   | You are reviewing | What it does |
+   | --- | --- |
+   | `origin/feature/one` | Fetches that branch from `origin` |
+   | `feature/one` | Pulls it from the branch with the same name on its remote, or else from its upstream. If it isn't on a remote, it only loads it again |
+
+   A pull only ever moves your branch forward. It never merges, rebases, forces or stashes, whatever your git settings are, and it runs no git hooks. When you have commits that aren't on the remote while the remote has new ones, or when it would overwrite a file that you changed, nothing happens to your branch and you see `feature/one can't be pulled`. The reason is in the terminal.
+
+Your pins, hidden files and staged comments are saved for each branch, so they are still there after you restart the server. They are in `flight-path/sessions`, in `~/.config` on Linux, `~/Library/Application Support` on macOS, and `%AppData%` on Windows. Only your own account can read them. There is no button yet to start clean. Until then, stop the server and delete the folder of the repository in there.
+
+Keep it running while you review, because the page only loads the content of a file while its panel is on screen. Press Ctrl+C in the terminal to stop it.
 
 ## When something is wrong
 
 - **`address already in use`**: something else uses the port that you gave with `-port`. Choose another one, or leave `-port` out. Options come before the folder.
 - **`not a git repository`**: give it the folder of a repository.
-- **A branch shows old commits**: the list shows your own copy of a branch before the one on GitHub. Update yours with `git pull` on that branch. This list is a placeholder (H2).
-
+- **A branch shows old commits**: press the refresh button. Your own copy and the one from the remote are separate branches in the list, and each has its own review session.
+- **Refresh fails, but `git fetch` works in your terminal**: Flight Path can't ask for a password. Use an ssh agent, or a credential helper such as `gh auth setup-git`.
+- **`the saved review session has a broken file`**: repair or delete the file that it names.
 - **`Can't load: …` on a panel**: the server stopped, or git could not read the file. Start the server again on the same port, and press the replay button of the panel.
 - **`there is no open PR for …`**: push the branch and open a PR for it first. A PR from a fork is not found.
 - **`line could not be resolved`**: GitHub only takes comments on lines that are in the diff of the PR, so on a changed line or close to one.
@@ -71,7 +81,8 @@ Keep it running while you review, because the page only loads the content of a f
 
 | Folder | What it does |
 | --- | --- |
-| `git` | Runs the git commands |
+| `git` | Runs the git commands. Only `refresh.go` changes something in the repository |
+| `session` | Saves the review sessions, outside of the repository |
 | `patch` | Turns a git diff into the patches of `features/onion-diff.feature` |
 | `review` | Decides what is sent, and in which order |
 | `github` | Posts the comments. `API` is the one spot that talks to GitHub, now with `gh` |
@@ -88,6 +99,9 @@ server/flight-path -port 4402 /tmp/fixture
 node .agents/skills/pr-browser-check/bin/check.mjs http://localhost:4402 --checks server/checks/page.checks.mjs
 node .agents/skills/pr-browser-check/bin/check.mjs http://localhost:4402 --checks server/checks/comments.checks.mjs
 node .agents/skills/pr-browser-check/bin/check.mjs http://localhost:4402 --checks server/checks/session.checks.mjs
+node .agents/skills/pr-browser-check/bin/check.mjs http://localhost:4402 --checks server/checks/notifications.checks.mjs
+node .agents/skills/pr-browser-check/bin/check.mjs http://localhost:4402 --checks server/checks/remote.checks.mjs
+node .agents/skills/pr-browser-check/bin/check.mjs http://localhost:4402 --checks server/checks/restart.checks.mjs
 ```
 
-Run the last three lines in a second terminal. They post nothing to GitHub.
+Run the `check.mjs` lines in a second terminal. They post nothing to GitHub. The last two start servers of their own with the built `server/flight-path`, and keep everything in a temp folder.

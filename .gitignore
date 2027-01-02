@@ -9,3 +9,6 @@ server/flight-path.exe
 node_modules
 .features-gen
 test-results
+
+# Your own dummy repository, see .env.example
+.env

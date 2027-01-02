@@ -171,7 +171,7 @@ const showNote = panel => {
 };
 
 // --- What has been reviewed ---
-// Stub: it is not decided whether hidden files count for a commit. For now they do, so its files are all that it changed.
+// Hidden files count too, so these are all the files that it changed.
 const commitAt = i => ({ hash: onion.history[i].hash, files: onion.filesOf(i) });
 // Stub: it is not decided what the checkmark does on ALL, or on a pinned file that this commit didn't change. For now it
 // is not there. Nor is it decided how to untick one file of a commit that is marked as a whole, so then it is disabled.

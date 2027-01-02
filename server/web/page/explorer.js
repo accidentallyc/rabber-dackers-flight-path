@@ -17,14 +17,18 @@ const closed = new Set(); // folders that I closed
 const fill = (select, branches, hint) => {
   const none = new Option(hint, '', true, true);
   none.disabled = none.hidden = true;
-  select.replaceChildren(none, ...branches.map(b => new Option(b.name, b.ref)));
+  const options = of => of.map(b => new Option(b.name, b.ref));
+  const local = options(branches.filter(b => !b.remote)), remote = options(branches.filter(b => b.remote));
+  const divider = local.length && remote.length ? [el('hr')] : [];
+  select.replaceChildren(none, ...local, ...divider, ...remote);
 };
 /** Lists the branches, and calls onChange each time that both sides are chosen. */
 export const showBranches = (branches, onChange) => {
   fill(branch, branches, 'Choose a branch');
   fill(target, branches, 'Choose a branch');
   // "To discuss later" in nav-pane.feature: the target is master by default.
-  const master = branches.find(b => b.name === 'master');
+  // Without a master of your own, it is the one that you fetched.
+  const master = branches.find(b => b.name === 'master') || branches.find(b => b.name === 'origin/master');
   if (master) target.value = master.ref;
   branch.onchange = target.onchange = () => {
     if (branch.value && target.value) onChange({

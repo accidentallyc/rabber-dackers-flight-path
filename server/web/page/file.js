@@ -108,7 +108,8 @@ const tidy = file => {
 export const drawFile = (scroller, { onion, content, now, played, alive, go }) => {
   const before = content.textAt(content.baseOf(now)), markers = content.markersAt(now), plays = [], finishes = [];
   const file = el('div', 'rows');
-  let row = rowOf(), old = 0, at = 0;
+  // The old line that is being drawn, and the line where its text ends up once the edits so far have played.
+  let row = rowOf(), landing = row, old = 0, at = 0;
   file.append(row);
   scroller.replaceChildren(file);
   const put = (m, target) => (m.whole ? target.num : target.text).append(markerOf(m, onion, go).spot);
@@ -120,7 +121,7 @@ export const drawFile = (scroller, { onion, content, now, played, alive, go }) =
       const line = text.indexOf('\n', from), marker = markers.length ? from + markers[0].at - at : Infinity;
       const to = Math.min(line < 0 ? text.length : line, marker);
       if (to > from) row.text.append(text.slice(from, to));
-      else file.append(row = rowOf());
+      else file.append(landing = row = rowOf());
       at += Math.max(1, to - from);
       from += Math.max(1, to - from);
     }
@@ -166,7 +167,7 @@ export const drawFile = (scroller, { onion, content, now, played, alive, go }) =
       for (let i = 0; i < count; i++) {
         if (i) {
           const isNew = i >= Math.max(gone.length, 1), r = rowOf(isNew);
-          rows.at(-1).after(r);
+          file.append(r); // everything above it is drawn already, also the new lines of another edit on the same old line
           rows.push(r);
           if (isNew) opening.push(r); else if (i >= Math.max(come.length, 1)) closing.push(r);
         }
@@ -175,8 +176,11 @@ export const drawFile = (scroller, { onion, content, now, played, alive, go }) =
       }
       // The text after the edit starts on the last old line and ends up on the last new one.
       row = rows[Math.max(gone.length, 1) - 1];
-      tailTo = rows[Math.max(come.length, 1) - 1];
-      if (row !== tailTo) { tail = el('span'); row.text.append(tail); }
+      const last = rows[Math.max(come.length, 1) - 1];
+      // Another edit on the same old line can have moved that line's text already, and then this text goes there too.
+      tailTo = last === here ? landing : last;
+      if (row !== last) { tail = el('span'); row.text.append(tail); }
+      landing = tailTo;
     }
     at += e.add.length;
     const moveTail = () => { if (tail) { while (tail.nextSibling) tailTo.text.append(tail.nextSibling); tail.remove(); tail = null; } };

@@ -1,4 +1,4 @@
-// Package git runs the git commands. It never fetches, commits or changes anything in the repository.
+// Package git runs the git commands. Only refresh.go changes anything in the repository.
 package git
 
 import (
@@ -21,8 +21,11 @@ type Repo struct{ Folder string }
 
 // Branch is one row of the branch list.
 type Branch struct {
-	Name string `json:"name"`
-	Ref  string `json:"ref"`
+	Name   string `json:"name"` // as it is shown, so with the remote in front: origin/feature/one
+	Ref    string `json:"ref"`
+	Remote string `json:"remote,omitempty"` // where it was fetched from. A branch on this computer has none
+	// NameOnRemote is without the remote: feature/one. GitHub only knows this one.
+	NameOnRemote string `json:"-"`
 }
 
 // Commit is one commit of a PR.
@@ -44,35 +47,65 @@ func Open(ctx context.Context, folder string) (Repo, error) {
 	return Repo{strings.TrimSpace(out)}, err
 }
 
-// BranchesStub lists the branches that were pulled.
-//
-// Stub for H2: Papa still has to decide which branches the list shows. Until then it has one row for each name, and
-// your own copy of a branch comes before the one from a remote. So when your own copy is out of date, that is what you see.
-func (r Repo) BranchesStub(ctx context.Context) ([]Branch, error) {
-	// refs/heads is listed before refs/remotes, so your own copy is always seen first.
+// Branches lists the branches on this computer first, and then the ones that were fetched from a remote.
+// A branch that is both is in it twice, because the two copies can have different commits.
+func (r Repo) Branches(ctx context.Context) ([]Branch, error) {
 	out, err := r.output(ctx, "for-each-ref", "--format=%(refname)%00%(symref)", "refs/heads", "refs/remotes")
 	if err != nil {
 		return nil, err
 	}
-	branches := []Branch{}
-	seen := map[string]bool{}
+	known, err := r.output(ctx, "remote")
+	if err != nil {
+		return nil, err
+	}
+	remotes := strings.Fields(known)
+	local, remote := []Branch{}, []Branch{}
 	for _, line := range strings.Split(strings.TrimSpace(out), "\n") {
 		ref, pointsTo, _ := strings.Cut(line, "\x00")
 		if ref == "" || pointsTo != "" { // origin/HEAD only points to another branch
 			continue
 		}
-		name, own := strings.CutPrefix(ref, "refs/heads/")
-		if !own {
-			_, name, _ = strings.Cut(strings.TrimPrefix(ref, "refs/remotes/"), "/")
-		}
-		if name == "" || seen[name] {
+		if name, isLocal := strings.CutPrefix(ref, "refs/heads/"); isLocal {
+			local = append(local, Branch{Name: name, Ref: ref, NameOnRemote: name})
 			continue
 		}
-		seen[name] = true
-		branches = append(branches, Branch{name, ref})
+		name := strings.TrimPrefix(ref, "refs/remotes/")
+		from := remoteOf(name, remotes)
+		if onRemote := strings.TrimPrefix(name, from+"/"); from != "" && onRemote != "" {
+			remote = append(remote, Branch{Name: name, Ref: ref, Remote: from, NameOnRemote: onRemote})
+		}
 	}
-	slices.SortFunc(branches, func(a, b Branch) int { return strings.Compare(a.Name, b.Name) })
-	return branches, nil
+	byName := func(a, b Branch) int { return strings.Compare(a.Name, b.Name) }
+	slices.SortFunc(local, byName)
+	slices.SortFunc(remote, byName)
+	return append(local, remote...), nil
+}
+
+// remoteOf finds the remote in a name like origin/feature/one. The name of a remote can have a slash in it too.
+func remoteOf(name string, remotes []string) string {
+	longest := ""
+	for _, remote := range remotes {
+		if strings.HasPrefix(name, remote+"/") && len(remote) > len(longest) {
+			longest = remote
+		}
+	}
+	if longest == "" { // the remote itself was removed, but its branches are still here
+		longest, _, _ = strings.Cut(name, "/")
+	}
+	return longest
+}
+
+// OwnerOf gives the owner in the address of a remote, such as "papa" for github.com/papa/repo. It is "" when there is none.
+func (r Repo) OwnerOf(ctx context.Context, remote string) string {
+	address, err := r.output(ctx, "remote", "get-url", "--", remote)
+	if err != nil {
+		return ""
+	}
+	part := strings.FieldsFunc(strings.TrimSpace(address), func(c rune) bool { return c == '/' || c == ':' })
+	if !strings.Contains(address, ":") || len(part) < 3 { // a folder on this computer
+		return ""
+	}
+	return part[len(part)-2]
 }
 
 // Range finds the commits that are on branch and not on target.

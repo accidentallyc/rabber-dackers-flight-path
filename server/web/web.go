@@ -1,4 +1,4 @@
-// Package web serves the page, streams reviews to it, and takes its comments.
+// Package web serves the page, streams reviews to it, gets new commits for it, and takes its comments.
 package web
 
 import (
@@ -13,13 +13,14 @@ import (
 	"flightpath/git"
 	"flightpath/github"
 	"flightpath/review"
+	"flightpath/session"
 )
 
 //go:embed page
 var files embed.FS
 
 // Handler answers everything the page asks for.
-func Handler(repo git.Repo, hub github.Client) http.Handler {
+func Handler(repo git.Repo, hub github.Client, sessions session.Store) http.Handler {
 	page, err := fs.Sub(files, "page")
 	if err != nil {
 		panic(err) // the page is part of the program, so this can't happen
@@ -29,8 +30,11 @@ func Handler(repo git.Repo, hub github.Client) http.Handler {
 	mux.HandleFunc("GET /api/branches", func(w http.ResponseWriter, r *http.Request) { branches(w, r, repo) })
 	mux.HandleFunc("GET /api/review", func(w http.ResponseWriter, r *http.Request) { stream(w, r, repo) })
 	mux.HandleFunc("GET /api/content", func(w http.ResponseWriter, r *http.Request) { content(w, r, repo) })
+	mux.Handle("POST /api/refresh", &refresher{repo: repo})
 	mux.HandleFunc("POST /api/comment", func(w http.ResponseWriter, r *http.Request) { comment(w, r, repo, hub) })
-	mux.HandleFunc("POST /api/flight-review", func(w http.ResponseWriter, r *http.Request) { flush(w, r, repo, hub) })
+	mux.Handle("POST /api/flight-review", &flusher{repo: repo, hub: hub, sessions: sessions})
+	mux.HandleFunc("GET /api/session", func(w http.ResponseWriter, r *http.Request) { showSession(w, r, sessions) })
+	mux.HandleFunc("POST /api/session", func(w http.ResponseWriter, r *http.Request) { saveSession(w, r, sessions) })
 	return localOnly(sameOrigin(mux))
 }
 
@@ -51,7 +55,7 @@ func localOnly(next http.Handler) http.Handler {
 }
 
 func branches(w http.ResponseWriter, r *http.Request, repo git.Repo) {
-	list, err := repo.BranchesStub(r.Context())
+	list, err := repo.Branches(r.Context())
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -111,7 +115,7 @@ func lines(w http.ResponseWriter) func(event any) error {
 
 // find makes sure that only a branch from the list ever reaches a git command. It is nil for any other.
 func find(ctx context.Context, repo git.Repo, ref string) *git.Branch {
-	list, _ := repo.BranchesStub(ctx)
+	list, _ := repo.Branches(ctx)
 	for _, b := range list {
 		if b.Ref == ref {
 			return &b

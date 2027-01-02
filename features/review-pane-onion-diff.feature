@@ -276,3 +276,27 @@ Feature: Review Pane's Onion Diff Feature
             And the text added by "bbb2" is regular text
             # A future marker is not always for the next commit. Changing the size of the onion is a future feature
             And I can see future markers for "ddd4" and for "eee5"
+
+    Rule: The refresh icon gets the latest commits of the branch I am reviewing
+        # The icon beside ALL. It gets that one branch, not the whole repo
+
+        Scenario: Refreshing a remote branch
+            Given I am reviewing "origin/feature/one"
+            And "feature/one" has a new commit "fff6" on the remote "origin"
+            When I press the refresh icon
+            Then "feature/one" is fetched from "origin"
+            And the review pane loads the branch again, with "fff6" on the timeline
+
+        Scenario: Refreshing a local branch
+            Given I am reviewing the local branch "feature/one"
+            And "feature/one" has a new commit "fff6" on the remote "origin"
+            When I press the refresh icon
+            Then "feature/one" is pulled from "origin"
+            And the review pane loads the branch again, with "fff6" on the timeline
+
+        Scenario: Refreshing a local branch that can't be pulled cleanly
+            # See notifications.feature
+            Given I am reviewing the local branch "feature/one"
+            And "feature/one" can't be pulled cleanly from "origin"
+            When I press the refresh icon
+            Then an error notification surfaces the error of the git pull

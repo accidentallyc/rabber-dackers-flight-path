@@ -26,7 +26,6 @@ Quotes are Papa's own words. **Claude's pick** marks something Papa has seen in 
 
 - **It runs on your computer.** "could be in cloud later", "but main intent is local"
 - **It does all the git work.** "Server does all the git related commands including patch generation and the FE just streams data back and forth"
-- **You pull the branches yourself**, with git, before opening the app.
 
 ## Patches: git first, then our word step
 

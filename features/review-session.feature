@@ -27,6 +27,21 @@ Feature: Review Session
             And "hello.txt" is pinned
             And I see "typo" in the list of staged comments
 
+    Rule: A review session is kept when the server restarts
+        # So there is no way to start clean yet
+
+        Scenario: Restarting the server
+            Given "feature/one" also changed "goodbye.txt"
+            And I pinned "hello.txt" in the review session for "feature/one"
+            And I hid "goodbye.txt" there
+            And I staged the comment "typo" on "hello.txt" there
+            When the server is restarted
+            And the review pane loads "feature/one" again
+            Then I am in the review session for "feature/one"
+            And "hello.txt" is pinned
+            And I don't see a diff panel for "goodbye.txt"
+            And I see "typo" in the list of staged comments
+
     Rule: A review session holds its own pinned files
 
         Scenario: Pinned files don't follow me to another branch

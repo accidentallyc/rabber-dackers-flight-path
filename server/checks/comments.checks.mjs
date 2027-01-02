@@ -169,6 +169,32 @@ export default {
     await page.waitForFunction(() => document.querySelector('.comment.inline')?.nextElementSibling.num.querySelector('.line-comment'));
     equal(await panel.locator('textarea').inputValue(), 'typo', 'text in the box, after coming back to its commit');
   },
+  'a staged comment on a line keeps its box, with a badge': async ({ open, ok, equal, shot }) => {
+    const page = await withServer(open);
+    await load(page, 'feature/one');
+    await go(page, 1);
+    const panel = panelOf(page, 'hello.txt'), boxes = panel.locator('.comment.inline');
+    await played(page, 'hello.txt', 1);
+    // The first one starts the flight-review, the second one is added to it.
+    for (const [line, button] of [[4, 'Start review'], [2, 'Add comment']]) {
+      await openOnLine(page, panel, line);
+      await page.keyboard.type('typo on ' + line);
+      await press(page, button);
+    }
+    equal(await boxes.locator('textarea').evaluateAll(all => all.map(t => [t.value, t.readOnly])), [['typo on 2', true], ['typo on 4', true]], 'text in the boxes');
+    equal(await boxes.locator('.badge').allTextContents(), ['staged in review', 'staged in review'], 'badges');
+    equal(await page.locator('.buttons').count(), 0, 'boxes with buttons');
+    equal(await boxes.first().evaluate(box => box.nextElementSibling.num.firstChild.textContent), '2', 'the line below the first box');
+    const box = await boxes.first().boundingBox(), badge = await boxes.first().locator('.badge').boundingBox();
+    ok(box.x + box.width - badge.x - badge.width < 20 && box.y + box.height - badge.y - badge.height < 20, 'the badge is not on the bottom right');
+    await shot(page, 'staged-on-a-line');
+    await go(page, 2);
+    await go(page, 1);
+    await page.waitForFunction(() => document.querySelectorAll('.comment.inline .badge').length === 2);
+    await page.click('#staged-icon');
+    equal(await page.locator('#staged-list li').count(), 2, 'staged');
+    equal(page.posted, [], 'posted');
+  },
   'the message box on a line fits beside the scrollbar, also when the file scrolls right': async ({ open, ok, equal, shot }) => {
     const page = await withServer(open, undefined, { viewport: { width: 1100, height: 500 } });
     await load(page, 'feature/one');

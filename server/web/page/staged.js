@@ -32,6 +32,7 @@ const send = async flight => {
   const comments = [...flight.stagedComments()];
   let refused = 0, done = false, problem = '';
   flight.beginSending();
+  await flight.settled();
   try {
     for await (const event of events('/api/flight-review', { method: 'POST', body: JSON.stringify(comments) })) {
       if (event.type === 'sent') flight.unstage(comments[event.index]);

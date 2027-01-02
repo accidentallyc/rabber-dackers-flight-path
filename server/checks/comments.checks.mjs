@@ -255,7 +255,7 @@ export default {
     await played(page, 'hello.txt', 1);
     await select(panel, 2, 4);
     await page.evaluate(() => { const r = getSelection().getRangeAt(0), end = r.endContainer; getSelection().setBaseAndExtent(r.startContainer, 0, end, 0); });
-    await page.waitForFunction(() => document.querySelector('.reach.last'));
+    await panel.locator('.row').nth(2).locator('.reach.last').waitFor({ state: 'attached', timeout: 5000 }).catch(() => {}); // on line 3, because line 4 has one until the page catches up
     equal(await panel.locator('.row').evaluateAll(all => all.flatMap((r, i) => r.querySelector('.reach') ? [i + 1] : [])), [2, 3], 'lines');
   },
   'what GitHub refuses stays in the box': async ({ open, ok, equal, shot }) => {

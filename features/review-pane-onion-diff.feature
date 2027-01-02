@@ -251,7 +251,7 @@ Feature: Review Pane's Onion Diff Feature
             Given I have a PR with commits "aaa1", "bbb2", "ccc3", "ddd4" and "eee5"
 
         Scenario: A branch loads
-            When the review pane loads a branch
+            When the review pane loads a branch for the first time
             Then ALL is selected on the timeline
             # commit-ALL and commit-BASE are explained in onion-diff.feature
             And the onion diff goes from commit-BASE to commit-ALL
@@ -298,7 +298,7 @@ Feature: Review Pane's Onion Diff Feature
             Given I am on commit "ccc3"
             And "feature/one" has a new commit "fff6" on the remote "origin"
             When I press the refresh icon
-            # ALL is only where a branch starts when I load it
+            # ALL is only where a branch starts when I load it for the first time
             Then I am still on commit "ccc3"
             And "fff6" is on the timeline
 

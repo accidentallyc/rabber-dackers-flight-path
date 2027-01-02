@@ -42,6 +42,14 @@ Feature: Review Session
             And I don't see a diff panel for "goodbye.txt"
             And I see "typo" in the list of staged comments
 
+    Rule: A review session remembers the commit I was on
+
+        Scenario: Going back to a branch puts me on the same commit
+            Given I was on commit "ccc3" in the review session for "feature/one"
+            And I swapped to the review session for "feature/two"
+            When the review pane loads "feature/one" again
+            Then I am on commit "ccc3"
+
     Rule: A review session holds its own pinned files
 
         Scenario: Pinned files don't follow me to another branch

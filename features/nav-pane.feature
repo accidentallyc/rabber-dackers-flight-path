@@ -58,7 +58,7 @@ Feature: Nav Pane
             # Kept general on purpose. What loading looks like will change as the app evolves
             Then the UI shows that it is loading
             # A grace period, in case I am just looking through the branches
-            And after 2 seconds, the review pane loads the new branch at ALL
+            And after 2 seconds, the review pane loads the new branch
 
         Scenario: Changing branches again during the grace period
             # A debounce. The feedback is instant, but the heavy work waits

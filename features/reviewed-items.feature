@@ -64,6 +64,28 @@ Feature: Reviewed Items
             When I press the checkmark on the diff panel for "hello.txt"
             Then "hello.txt" is not in reviewed state for "aaa1"
 
+        Scenario: Unticking a file of a commit that I marked
+            Given I am on commit "aaa1"
+            And I marked ALL as reviewed
+            When I press the checkmark on the diff panel for "hello.txt"
+            Then "hello.txt" is not in reviewed state for "aaa1"
+            And "aaa1" is not in reviewed state
+            And "feature/one" is not in reviewed state
+
+    Rule: A pinned file keeps its tick on commits that didn't change it
+        # A commit counts its own changes and my pinned files
+
+        Scenario: The tick carries over
+            Given I pinned "goodbye.txt"
+            And "goodbye.txt" is reviewed in "aaa1"
+            When I am on commit "bbb2"
+            Then the checkmark on the diff panel for "goodbye.txt" is ticked
+
+        Scenario: A pinned file that is not reviewed
+            Given I pinned "goodbye.txt"
+            When "hello.txt" is reviewed in "bbb2"
+            Then "bbb2" is not in reviewed state
+
     Rule: The timeline circle of the commit I am on toggles the whole commit as reviewed
         # The circle of another commit still goes to that commit
 
@@ -89,6 +111,13 @@ Feature: Reviewed Items
             When I press the timeline circle for "aaa1"
             Then no file in "aaa1" is in reviewed state
             And "aaa1" is not in reviewed state
+
+        Scenario: Unmarking one commit while ALL is marked
+            Given I marked ALL as reviewed
+            When I press the timeline circle for "aaa1"
+            Then "aaa1" is not in reviewed state
+            And "bbb2" is in reviewed state
+            And "feature/one" is not in reviewed state
 
     Rule: ALL toggles every commit as reviewed, once I am on ALL
         # The same idea as the circle of a commit, one level up: commits instead of files

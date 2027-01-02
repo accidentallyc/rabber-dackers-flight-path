@@ -27,7 +27,7 @@ func (r Repo) Fetch(ctx context.Context, b Branch) error {
 
 // Pull gets the newest commits of a local branch. A branch that isn't on a remote has nothing to pull, and that is fine.
 func (r Repo) Pull(ctx context.Context, b Branch) error {
-	from, folder, err := r.sourceOf(ctx, b)
+	from, err := r.sourceOf(ctx, b)
 	if err != nil || from == nil {
 		return err
 	}
@@ -42,6 +42,11 @@ func (r Repo) Pull(ctx context.Context, b Branch) error {
 	if _, err := fmt.Sscan(out, &mine, &theirs); err != nil {
 		return fmt.Errorf("unexpected answer from git rev-list: %q", out)
 	}
+	// Only now, because you can have checked out another branch while the remote was answering.
+	folder, err := r.checkedOutIn(ctx, b)
+	if err != nil {
+		return err
+	}
 	switch {
 	case theirs == 0:
 		return nil
@@ -52,7 +57,9 @@ func (r Repo) Pull(ctx context.Context, b Branch) error {
 		_, err = r.change(ctx, "fetch", "--no-write-fetch-head", "--no-tags", "--no-recurse-submodules", "--", ".", from.copy+":"+b.Ref)
 	default:
 		// The branch is checked out, here or in another worktree, so its files have to move along.
-		_, err = Repo{folder}.change(ctx, "merge", "--ff-only", "--no-squash", "--no-autostash", "--end-of-options", from.copy)
+		_, err = Repo{folder}.change(ctx, "merge", "--ff-only", "--no-squash", "--no-autostash",
+			"--no-overwrite-ignore", // otherwise a file like .env could be lost without a word
+			"--end-of-options", from.copy)
 	}
 	if err != nil { // such as a file that you changed and didn't commit
 		return errors.Join(ErrNotClean, err)
@@ -67,24 +74,20 @@ type source struct {
 	copy   string // the remote branch on this computer, like refs/remotes/origin/feature/one
 }
 
-// sourceOf finds where a local branch is pulled from, and the folder that it is checked out in, if any.
+// sourceOf finds where a local branch is pulled from. It is nil when that is nowhere.
 //
 // The branch with the same name on the remote comes first, because that is the one with the PR. Git itself would take
 // the upstream, but for a branch that was made with `git checkout -b feature/one origin/master` that is the target.
-func (r Repo) sourceOf(ctx context.Context, b Branch) (from *source, folder string, err error) {
-	out, err := r.output(ctx, "for-each-ref", "--format=%(upstream)%00%(upstream:remotename)%00%(upstream:remoteref)%00%(worktreepath)%00%(HEAD)", b.Ref)
+func (r Repo) sourceOf(ctx context.Context, b Branch) (*source, error) {
+	out, err := r.output(ctx, "for-each-ref", "--format=%(upstream)%00%(upstream:remotename)%00%(upstream:remoteref)", b.Ref)
 	if err != nil {
-		return nil, "", err
+		return nil, err
 	}
 	part := strings.Split(strings.TrimSuffix(out, "\n"), "\x00")
-	if len(part) != 5 {
-		return nil, "", fmt.Errorf("unexpected line from git for-each-ref: %q", out)
+	if len(part) != 3 {
+		return nil, fmt.Errorf("unexpected line from git for-each-ref: %q", out)
 	}
 	upstream := source{remote: part[1], ref: part[2], copy: part[0]}
-	folder = part[3]
-	if part[4] == "*" { // it is checked out right here
-		folder = r.Folder
-	}
 	const thisRepo = "." // the upstream is another local branch
 	if upstream.remote == thisRepo {
 		upstream = source{}
@@ -95,12 +98,24 @@ func (r Repo) sourceOf(ctx context.Context, b Branch) (from *source, folder stri
 	}
 	sameName.copy = "refs/remotes/" + sameName.remote + "/" + b.Name
 	if _, err := r.output(ctx, "rev-parse", "--verify", "--quiet", "--end-of-options", sameName.copy); err == nil {
-		return &sameName, folder, nil
+		return &sameName, nil
 	}
 	if upstream.copy != "" {
-		return &upstream, folder, nil
+		return &upstream, nil
 	}
-	return nil, folder, nil
+	return nil, nil
+}
+
+// checkedOutIn gives the folder that a local branch is checked out in, or "" when it isn't checked out.
+func (r Repo) checkedOutIn(ctx context.Context, b Branch) (string, error) {
+	out, err := r.output(ctx, "for-each-ref", "--format=%(HEAD)%(worktreepath)", b.Ref)
+	if err != nil || out == "" {
+		return "", err
+	}
+	if out[0] == '*' { // right here
+		return r.Folder, nil
+	}
+	return strings.TrimSuffix(out[1:], "\n"), nil
 }
 
 // fetch updates the copy of one remote branch. The "+" is about that copy alone: it follows the remote, like any

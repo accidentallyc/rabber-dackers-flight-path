@@ -274,3 +274,40 @@ func TestPullRunsNoHooks(t *testing.T) {
 		t.Error("the hook of the branch ran")
 	}
 }
+
+func TestPullLeavesTheBranchThatYouSwitchedToAlone(t *testing.T) {
+	p := somewhere(t)
+	p.git(p.yours, "checkout", "-q", "feature/one")
+	p.push("feature/one", "a.txt", "newer")
+	// The remote answers only after you checked out master.
+	slow := filepath.Join(t.TempDir(), "slow")
+	os.WriteFile(slow, []byte("#!/bin/sh\nenv -u GIT_DIR git -C '"+p.yours+"' checkout -q master\nexec git-upload-pack \"$@\"\n"), 0o700)
+	p.git(p.yours, "config", "remote.origin.uploadpack", slow)
+	if err := p.pull("feature/one"); err != nil {
+		t.Fatal(err)
+	}
+	if got := p.git(p.yours, "branch", "--show-current"); got != "master" {
+		t.Fatalf("%s is checked out, so this tests nothing", got)
+	}
+	if got := p.git(p.yours, "log", "-1", "--format=%s", "master"); got != "base" {
+		t.Errorf("master moved to %q", got)
+	}
+	if got := p.git(p.yours, "log", "-1", "--format=%s", "feature/one"); got != "newer" {
+		t.Errorf("feature/one is at %q", got)
+	}
+}
+
+func TestPullKeepsIgnoredFiles(t *testing.T) {
+	p := somewhere(t)
+	p.git(p.yours, "checkout", "-q", "feature/one")
+	env := filepath.Join(p.yours, ".env")
+	os.WriteFile(filepath.Join(p.yours, ".git/info/exclude"), []byte(".env\n"), 0o600)
+	os.WriteFile(env, []byte("mine"), 0o600)
+	p.push("feature/one", ".env", "theirs")
+	if err := p.pull("feature/one"); !errors.Is(err, ErrNotClean) {
+		t.Errorf("got %v", err)
+	}
+	if got, _ := os.ReadFile(env); string(got) != "mine" {
+		t.Errorf(".env has %q", got)
+	}
+}

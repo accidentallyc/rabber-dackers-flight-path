@@ -24,6 +24,18 @@ Feature: Nav Pane
             When I open the branch section
             Then I can choose from all the branches I pulled
 
+        Scenario Outline: Local and remote branches are split by a divider
+            Given "feature/mine" is a local branch
+            And "feature/theirs" is a remote branch
+            When I open the dropdown in the <section> section
+            Then I see "feature/mine" above the divider, with the local branches
+            And I see "feature/theirs" below the divider, with the remote branches
+
+            Examples:
+                | section       |
+                | branch        |
+                | target branch |
+
         Scenario: The target branch is master by default
             # To discuss later
             When I have not chosen a target branch
